@@ -8,7 +8,8 @@ Es solo para desarrollo: no lo ejecutes en producción.
 """
 from datetime import time
 
-from django.core.management.base import BaseCommand
+from django.conf import settings
+from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
 
 from usuarios.models import (
@@ -120,13 +121,23 @@ class Command(BaseCommand):
     help = "Crea usuarios de ejemplo (admin, cliente, trabajadores y aliado)."
 
     def handle(self, *args, **options):
+        # Este comando crea cuentas con contraseñas conocidas. Solo puede
+        # ejecutarse en desarrollo: en producción sería una puerta trasera.
+        if not settings.DEBUG:
+            raise CommandError(
+                "El comando seed solo está disponible con DEBUG=True. "
+                "No se ejecutó ningún cambio."
+            )
+
         for datos in USUARIOS_DEMO:
             datos = datos.copy()
             correo = datos["correo"]
             password = datos.pop("password")
             es_superuser = datos.pop("es_superuser", False)
 
-            usuario, creado = Usuario.objects.update_or_create(
+            # get_or_create y NO update_or_create: si la cuenta ya existe no se
+            # toca su contraseña, su rol, su bloqueo ni su verificación.
+            usuario, creado = Usuario.objects.get_or_create(
                 correo=correo,
                 defaults={
                     **datos,
@@ -136,9 +147,16 @@ class Command(BaseCommand):
                     "is_superuser": es_superuser,
                 },
             )
+
+            if not creado:
+                # Se respeta cualquier cambio hecho por la persona o por un
+                # administrador después de la primera ejecución.
+                self.stdout.write(f"ya existe (sin cambios): {correo}")
+                continue
+
             # La contraseña se guarda siempre cifrada (nunca en texto plano).
             usuario.set_password(password)
-            usuario.save()
+            usuario.save(update_fields=["password"])
 
             if usuario.rol == Rol.TRABAJADOR:
                 cobertura = COBERTURAS.get(correo, {})
@@ -173,11 +191,10 @@ class Command(BaseCommand):
                     },
                 )
 
-            estado = "creado" if creado else "actualizado"
-            self.stdout.write(self.style.SUCCESS(f"{estado}: {correo} ({usuario.rol})"))
+            self.stdout.write(self.style.SUCCESS(f"creado: {correo} ({usuario.rol})"))
 
         self.stdout.write("")
-        self.stdout.write(self.style.SUCCESS("Cuentas de ejemplo listas:"))
+        self.stdout.write(self.style.SUCCESS("Cuentas de ejemplo de desarrollo listas:"))
         self.stdout.write("  admin@cambell.com / Admin1234")
         self.stdout.write("  cliente@cambell.com / Cliente1234")
         self.stdout.write("  trabajador@cambell.com / Trabajador1234")

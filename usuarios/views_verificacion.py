@@ -12,6 +12,7 @@ from django.core.exceptions import ValidationError
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
+from usuarios.antecedentes import consultar_y_registrar
 from usuarios.models import Archivo, EstadoVerificacion, Rol, Verificacion
 from usuarios.permisos import rol_requerido
 from usuarios.verificacion_facial import (
@@ -60,6 +61,9 @@ def reintentar(request):
     trabajador.save(update_fields=["documento", "selfie"])
 
     verificacion = evaluar_y_registrar(trabajador)
+    # Igual que VerificacionController.java: después de cada reintento se
+    # consultan los antecedentes. Sin URL configurada queda como PENDIENTE.
+    consultar_y_registrar(trabajador)
     if verificacion and verificacion.estado == Verificacion.Estado.APROBADA:
         messages.success(
             request,

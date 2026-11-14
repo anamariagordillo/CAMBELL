@@ -15,6 +15,14 @@ def _bool(valor, defecto=False):
     return str(valor).strip().lower() in ("1", "true", "yes", "si", "on")
 
 
+def _ruta(valor):
+    """Convierte una ruta de `.env` en absoluta, relativa a la raíz del proyecto."""
+    if not valor:
+        return ""
+    ruta = Path(valor).expanduser()
+    return str(ruta if ruta.is_absolute() else BASE_DIR / ruta)
+
+
 # --- Seguridad ---------------------------------------------------------------
 DEBUG = _bool(os.getenv("DEBUG"), True)
 SECRET_KEY = os.getenv("SECRET_KEY", "")
@@ -43,6 +51,7 @@ INSTALLED_APPS = [
     "anuncios",
     "seguridad",
     "tareas",
+    "recomendacion",
 ]
 
 MIDDLEWARE = [
@@ -157,6 +166,52 @@ FACEPP_API_SECRET = os.getenv("FACEPP_API_SECRET", "")
 FACEPP_API_URL = os.getenv(
     "FACEPP_API_URL", "https://api-us.faceplusplus.com/facepp/v3/compare"
 )
+
+# --- Motor de recomendación (Fase 2) -----------------------------------------
+# Cada criterio aporta un peso; la suma debe ser 100 para que el puntaje quede
+# en una escala de 0 a 100 fácil de leer en pantalla.
+RECOMENDACION_PESOS = {
+    "categoria": float(os.getenv("PESO_CATEGORIA", "30")),
+    "distancia": float(os.getenv("PESO_DISTANCIA", "25")),
+    "calificacion": float(os.getenv("PESO_CALIFICACION", "20")),
+    "experiencia": float(os.getenv("PESO_EXPERIENCIA", "10")),
+    "disponibilidad": float(os.getenv("PESO_DISPONIBILIDAD", "10")),
+    "premium": float(os.getenv("PESO_PREMIUM", "5")),
+}
+RECOMENDACION_TOP = int(os.getenv("RECOMENDACION_TOP", "3"))
+RECOMENDACION_RUTA_MODELO = Path(
+    os.getenv("RECOMENDACION_RUTA_MODELO", BASE_DIR / "recomendacion" / "modelos" / "clasificador.joblib")
+)
+
+# --- Consulta de antecedentes (opcional) -------------------------------------
+# Sin URL configurada no se llama a ningún servicio externo: se registra que la
+# consulta quedó pendiente para revisión manual.
+ANTECEDENTES_API_URL = os.getenv("ANTECEDENTES_API_URL", "")
+ANTECEDENTES_TIEMPO_LIMITE_MS = int(os.getenv("ANTECEDENTES_TIEMPO_LIMITE_MS", "5000"))
+
+# --- Cifrado de archivos (AES-GCM) -------------------------------------------
+# La clave se deriva con SHA-256, igual que CifradoArchivosService.java. Si no
+# se define en .env se usa SECRET_KEY para que el proyecto funcione en local.
+CLAVE_CIFRADO = os.getenv("CLAVE_CIFRADO", "") or SECRET_KEY
+
+# --- Notificaciones push (FCM, opcional) -------------------------------------
+# Deshabilitadas por defecto: sin credenciales de Firebase no se llama a ningún
+# servicio externo y la bandeja de notificaciones sigue funcionando normal.
+FCM_HABILITADO = _bool(os.getenv("FCM_HABILITADO"), False)
+FCM_CREDENCIALES = _ruta(os.getenv("FCM_CREDENCIALES", ""))
+FCM_VAPID_PUBLIC_KEY = os.getenv("FCM_VAPID_PUBLIC_KEY", "")
+
+# Configuración pública de la app Web de Firebase. No es secreta: la usa el
+# navegador para obtener el token del dispositivo. El backend usa el JSON de la
+# cuenta de servicio (FCM_CREDENCIALES).
+FIREBASE_WEB_CONFIG = {
+    "apiKey": os.getenv("FIREBASE_API_KEY", ""),
+    "authDomain": os.getenv("FIREBASE_AUTH_DOMAIN", ""),
+    "projectId": os.getenv("FIREBASE_PROJECT_ID", ""),
+    "storageBucket": os.getenv("FIREBASE_STORAGE_BUCKET", ""),
+    "messagingSenderId": os.getenv("FIREBASE_MESSAGING_SENDER_ID", ""),
+    "appId": os.getenv("FIREBASE_APP_ID", ""),
+}
 
 # --- Tareas programadas (equivale a TareasProgramadasService.java) -----------
 # Se ejecutan con: python manage.py tareas_programadas

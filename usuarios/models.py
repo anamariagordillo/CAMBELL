@@ -327,6 +327,17 @@ class Archivo(models.Model):
         self.archivo.seek(posicion)
         return tamano
 
+    def contenido_descifrado(self):
+        """Devuelve los bytes originales (descifra si el registro está cifrado)."""
+        with self.archivo.open("rb") as manejador:
+            contenido = manejador.read()
+        if not self.cifrado:
+            return contenido
+
+        from .cifrado import descifrar
+
+        return descifrar(contenido.decode("ascii"))
+
     def save(self, *args, **kwargs):
         """Completa solo los datos que falten (nombre, tamano y hash)."""
         if self.archivo:

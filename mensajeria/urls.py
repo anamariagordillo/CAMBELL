@@ -16,4 +16,9 @@ urlpatterns = [
         views.eliminar,
         name="eliminar",
     ),
+    # Endpoints equivalentes a NotificacionController.java (/notificaciones/push/...)
+    path("notificaciones/push/registrar", views.registrar_push, name="registrar_push"),
+    path("notificaciones/push/desactivar", views.desactivar_push, name="desactivar_push"),
+    # Firebase exige que el service worker esté en la raíz del dominio.
+    path("firebase-messaging-sw.js", views.firebase_sw, name="firebase_sw"),
 ]

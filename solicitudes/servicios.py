@@ -1,4 +1,5 @@
 """Reglas de negocio de las solicitudes (equivale a SolicitudService.java)."""
+import logging
 import secrets
 
 from django.db import transaction
@@ -11,6 +12,8 @@ from .observadores import EventoSolicitud, TipoEvento, notificador
 
 # Sin letras ni números que se confunden entre sí (0/O, 1/I).
 CARACTERES_CODIGO = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+logger = logging.getLogger(__name__)
 
 
 class ErrorSolicitud(Exception):
@@ -52,6 +55,16 @@ def crear_solicitud(cliente, **datos):
         solicitud.zona = componer_zona(solicitud.localidad, solicitud.barrio)
     solicitud.save()
     notificador.notificar(EventoSolicitud(TipoEvento.CREADA, solicitud))
+
+    # Fase 2: se clasifica la urgencia y se guardan los 3 trabajadores recomendados.
+    # Un fallo del motor no debe impedir que la solicitud quede creada.
+    try:
+        from recomendacion.motor import analizar_y_recomendar
+
+        analizar_y_recomendar(solicitud)
+    except Exception:  # pragma: no cover - se registra para no romper la creación
+        logger.exception("No se pudo generar la recomendación de la solicitud #%s", solicitud.pk)
+
     return solicitud
 
 

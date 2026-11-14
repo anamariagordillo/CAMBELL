@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+
+{% block titulo %}Recomendaciones - Cambell{% endblock %}
+
+{% block contenido %}
+    <section class="p4060 maxw820 mxa">
+        <h2>Recomendaciones para tu solicitud</h2>
+        {% include "_mensajes.html" %}
+
+        <div class="sup br8 p20 mb18">
+            <p class="m0"><strong>{{ solicitud.descripcion }}</strong></p>
+            <p class="txt-s fs13 m8t0">
+                {{ solicitud.get_categoria_display }} · {{ solicitud.zona }}
+            </p>
+            {% if solicitud.resumen_ia %}
+                <p class="fs13 m8t0"><span class="fw600">Resumen: </span>{{ solicitud.resumen_ia }}</p>
+            {% endif %}
+            <p class="fs13 m8t0">
+                <span class="fw600">Urgencia detectada: </span>
+                <span class="txt-nar fw700">{{ solicitud.get_urgencia_display }}</span>
+                {% if solicitud.confianza_ia %}
+                    <span class="txt-s">({{ solicitud.confianza_ia|floatformat:1 }}% de confianza)</span>
+                {% endif %}
+            </p>
+        </div>
+
+        {% for r in recomendaciones %}
+            <div class="sup br8 p20 mb15">
+                <div class="dflex fww aci jcsb gap15">
+                    <div>
+                        <p class="m0 fs18 fw700">
+                            {{ forloop.counter }}. {{ r.trabajador.nombre }}
+                            {% if r.trabajador.calificacion_promedio %}
+                                <span class="txt-s fs13">★ {{ r.trabajador.calificacion_promedio|floatformat:1 }}</span>
+                            {% endif %}
+                        </p>
+                        <p class="txt-s fs13 m4t0">
+                            {{ r.trabajador.oficio|default:"Trabajador" }}
+                            {% if r.distancia_km is not None %} · a {{ r.distancia_km|floatformat:1 }} km{% endif %}
+                        </p>
+                    </div>
+                    <div class="tac">
+                        <p class="txt-nar fs24 fw800 m0">{{ r.puntuacion|floatformat:0 }}</p>
+                        <p class="txt-s fs11 m0">de 100 puntos</p>
+                    </div>
+                </div>
+
+                {% if r.motivos %}
+                    <ul class="fs13 txt-s mt10 mb0">
+                        {% for motivo in r.motivos %}<li>{{ motivo }}</li>{% endfor %}
+                    </ul>
+                {% endif %}
+            </div>
+        {% empty %}
+            <p class="txt-s">
+                Todavía no hay trabajadores aprobados que cubran esta solicitud.
+                Puedes regenerar la recomendación más tarde.
+            </p>
+        {% endfor %}
+
+        {% if puede_regenerar %}
+            <form method="post" action="{% url 'recomendacion:regenerar' solicitud.id %}" class="mt15">
+                {% csrf_token %}
+                <button type="submit" class="btn-hero-secundario wauto">Actualizar recomendaciones</button>
+            </form>
+        {% endif %}
+
+        <p class="mt20">
+            <a href="{% url 'solicitudes:mis_solicitudes' %}" class="tdn txt-inf">← Volver a mis solicitudes</a>
+        </p>
+    </section>
+{% endblock %}

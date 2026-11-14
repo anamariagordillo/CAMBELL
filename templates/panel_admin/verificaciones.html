@@ -17,6 +17,10 @@
                     {% if t.motivo_verificacion %}
                         <p class="fs12"><strong>Motivo de la revisión:</strong> <span>{{ t.motivo_verificacion }}</span></p>
                     {% endif %}
+                    {% if t.antecedentes %}
+                        <p class="fs12"><strong>Antecedentes:</strong> <span>{{ t.antecedentes|truncatechars:300 }}</span></p>
+                        <p class="txt-s fs11">Consultado: {{ t.fecha_consulta_antecedentes|date:"d/m/Y H:i" }}</p>
+                    {% endif %}
 
                     <div class="dflex gap15 mt15">
                         {% if t.documento %}

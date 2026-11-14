@@ -151,6 +151,7 @@ class RegistroDeVerificacionTests(TestCase):
         self.assertIsNone(evaluar_y_registrar(trabajador))
         self.assertFalse(Verificacion.objects.exists())
 
+    @override_settings(FACEPP_API_KEY="", FACEPP_API_SECRET="")
     def test_evaluar_y_registrar_guarda_estado_y_expediente(self):
         trabajador = crear_trabajador("trabajador@example.com", con_archivos=True)
         verificacion = evaluar_y_registrar(trabajador)
@@ -236,6 +237,7 @@ class VerificacionEnElRegistroTests(TestCase):
         evaluar.assert_called_once()
         self.assertEqual(evaluar.call_args.args[0].correo, "luis@example.com")
 
+    @override_settings(FACEPP_API_KEY="", FACEPP_API_SECRET="")
     def test_el_registro_deja_el_expediente_manual(self):
         self.client.post(reverse("usuarios:registro"), self.datos_trabajador())
         trabajador = Usuario.objects.get(correo="luis@example.com")
@@ -256,6 +258,7 @@ class ReintentoConEstrategiaTests(TestCase):
         super().tearDownClass()
         shutil.rmtree(MEDIA_TEMPORAL, ignore_errors=True)
 
+    @override_settings(ANTECEDENTES_API_URL="")
     @mock.patch(
         "usuarios.verificacion_facial.estrategia_actual",
         return_value=EstrategiaFija(99),

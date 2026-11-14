@@ -48,6 +48,9 @@ class VerificacionTests(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, "Reintentar verificación")
 
+    # Esta prueba describe el camino manual: aunque el equipo tenga credenciales
+    # reales de Face++ en el .env, aquí se fuerza la estrategia manual.
+    @override_settings(FACEPP_API_KEY="", FACEPP_API_SECRET="", ANTECEDENTES_API_URL="")
     def test_reintento_guarda_archivos_y_deja_pendiente(self):
         self.client.force_login(self.trabajador)
         r = self.client.post(

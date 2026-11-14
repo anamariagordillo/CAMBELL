@@ -14,6 +14,7 @@ urlpatterns = [
     path("pagos/", include("pagos.urls")),
     path("admin/", include("panel_admin.urls")),
     path("anuncios/", include("anuncios.urls")),
+    path("recomendaciones/", include("recomendacion.urls")),
     path("verificacion/", include("usuarios.urls_verificacion")),
     # Chat y notificaciones conservan las rutas de Java (/solicitudes/{id}/mensajes,
     # /notificaciones) y los reportes usan /solicitudes/{id}/reportar.

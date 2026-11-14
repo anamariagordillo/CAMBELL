@@ -71,11 +71,16 @@
                 </div>
 
                 {% if s.estado == 'PENDIENTE' %}
-                    <form method="post" action="{% url 'solicitudes:cancelar' s.id %}" class="mt10">
-                        {% csrf_token %}
-                        <button type="submit" class="btn-hero-secundario wauto"
-                                onclick="return confirm('¿Seguro que quieres cancelar esta solicitud?');">Cancelar</button>
-                    </form>
+                    <div class="dflex fww gap10 mt10">
+                        <a href="{% url 'recomendacion:ver' s.id %}" class="btn-hero-secundario dib tdn wauto">
+                            Ver trabajadores recomendados
+                        </a>
+                        <form method="post" action="{% url 'solicitudes:cancelar' s.id %}" class="m0">
+                            {% csrf_token %}
+                            <button type="submit" class="btn-hero-secundario wauto"
+                                    onclick="return confirm('¿Seguro que quieres cancelar esta solicitud?');">Cancelar</button>
+                        </form>
+                    </div>
                 {% endif %}
 
                 {% if s.estado == 'COMPLETADA' and s.calificacion is None %}

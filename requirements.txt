@@ -3,6 +3,13 @@ python-dotenv>=1.0
 # Reportes de ingresos y estadísticas (Excel y PDF)
 openpyxl>=3.1
 reportlab>=4.0
+# Motor de recomendación (Fase 2): regresión logística y guardado del modelo
+scikit-learn>=1.5
+joblib>=1.4
+# Cifrado AES-GCM de documentos y selfies
+cryptography>=43
+# Push FCM (opcional). Sin este paquete las notificaciones push quedan apagadas.
+firebase-admin>=6.5
 # Solo si usas MySQL/MariaDB (DB_ENGINE=mysql en .env). En Mac suele requerir:
 #   brew install mysql-client pkg-config
 # mysqlclient>=2.2

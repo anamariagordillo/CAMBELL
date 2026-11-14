@@ -1,8 +1,13 @@
+import mimetypes
+
+from cryptography.exceptions import InvalidTag
 from django.contrib import messages
 from django.contrib.auth import logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView
-from django.shortcuts import redirect, render, resolve_url
+from django.core.exceptions import PermissionDenied
+from django.http import Http404, HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render, resolve_url
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 from django.views.generic import TemplateView
@@ -20,7 +25,7 @@ from .forms import (
     RestablecerPasswordForm,
 )
 from .localidades import nombres_localidades
-from .models import CoberturaTrabajador, Rol, Usuario
+from .models import Archivo, CoberturaTrabajador, Rol, Usuario
 from .permisos import rol_requerido
 
 
@@ -226,3 +231,32 @@ def desactivar_cuenta(request):
     logout(request)
     messages.success(request, "Tu cuenta fue desactivada.")
     return redirect("usuarios:login")
+
+
+@login_required
+def descargar_archivo(request, archivo_id):
+    """Entrega un archivo cifrado solo a su dueño o a un administrador.
+
+    No hay URL pública para documentos ni selfies: esta vista descifra el
+    archivo en memoria y lo envía con cabeceras para que no quede en caché.
+    """
+    archivo = get_object_or_404(
+        Archivo.objects.select_related("propietario"), pk=archivo_id
+    )
+    if request.user.rol != Rol.ADMINISTRADOR and request.user.id != archivo.propietario_id:
+        raise PermissionDenied
+
+    try:
+        contenido = archivo.contenido_descifrado()
+    except (OSError, ValueError, InvalidTag):
+        raise Http404("El archivo no está disponible")
+
+    nombre = archivo.nombre_original or f"archivo-{archivo.pk}"
+    respuesta = HttpResponse(
+        contenido,
+        content_type=mimetypes.guess_type(nombre)[0] or "application/octet-stream",
+    )
+    respuesta["Content-Disposition"] = f'inline; filename="{nombre}"'
+    respuesta["Cache-Control"] = "private, no-store"
+    respuesta["X-Content-Type-Options"] = "nosniff"
+    return respuesta

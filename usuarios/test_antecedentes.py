@@ -24,10 +24,15 @@ def crear_trabajador(correo="trabajador@example.com", documento="1010101010"):
     )
 
 
+# PNG real de 1x1: la validación revisa el contenido, no solo la extensión.
+PNG = bytes.fromhex(
+    "89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de"
+    "0000000c49444154789c63f8ffff3f0005fe02fe0def46b80000000049454e44ae426082"
+)
+
+
 def imagen(nombre="foto.png"):
-    return SimpleUploadedFile(
-        nombre, b"\x89PNG\r\n\x1a\n" + b"0" * 32, content_type="image/png"
-    )
+    return SimpleUploadedFile(nombre, PNG, content_type="image/png")
 
 
 class ConsultaAntecedentesTests(TestCase):

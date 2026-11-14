@@ -3,6 +3,8 @@ python-dotenv>=1.0
 # Reportes de ingresos y estadísticas (Excel y PDF)
 openpyxl>=3.1
 reportlab>=4.0
+# Lectura y validación real de imágenes subidas (firma, tipo y dimensiones)
+Pillow>=11.0
 # Motor de recomendación (Fase 2): regresión logística y guardado del modelo
 scikit-learn>=1.5
 joblib>=1.4

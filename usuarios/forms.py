@@ -9,7 +9,7 @@ from .catalogos import OFICIOS, TIPOS_ALIADO
 from .localidades import LOCALIDADES, nombres_localidades
 from .models import CoberturaTrabajador, EstadoVerificacion, Rol, Usuario
 from .politicas import MSG_PASSWORD, PATRON_PASSWORD
-from .validadores import validar_mime
+from .validadores import validar_archivo
 
 ROLES_REGISTRABLES = [
     ("", "Selecciona un rol"),
@@ -114,24 +114,26 @@ class RegistroForm(forms.ModelForm):
             "direccion_negocio": "Dirección del negocio", "documento_legal": "Documento legal",
         }
 
-    # ---- Archivos: extensión (modelo) + tipo MIME (aquí) ----
-    def _mime(self, campo):
+    # ---- Archivos: extensión, tipo MIME y contenido real ----
+    def _validar(self, campo):
         archivo = self.cleaned_data.get(campo)
-        if archivo:
-            validar_mime(archivo)
+        # Solo se revisa lo que la persona acaba de subir: si el campo llega
+        # con un archivo ya guardado, no hay que volver a leerlo del disco.
+        if archivo and campo in self.files:
+            validar_archivo(archivo)
         return archivo
 
     def clean_documento(self):
-        return self._mime("documento")
+        return self._validar("documento")
 
     def clean_selfie(self):
-        return self._mime("selfie")
+        return self._validar("selfie")
 
     def clean_foto_perfil(self):
-        return self._mime("foto_perfil")
+        return self._validar("foto_perfil")
 
     def clean_documento_legal(self):
-        return self._mime("documento_legal")
+        return self._validar("documento_legal")
 
     # ---- Datos ya en uso ----
     def clean_correo(self):

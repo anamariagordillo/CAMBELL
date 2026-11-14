@@ -14,8 +14,15 @@ PASSWORD = "Clave1234"
 MEDIA_TEMPORAL = tempfile.mkdtemp()
 
 
+# PNG real de 1x1: la validación revisa el contenido, no solo la extensión.
+PNG = bytes.fromhex(
+    "89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de"
+    "0000000c49444154789c63f8ffff3f0005fe02fe0def46b80000000049454e44ae426082"
+)
+
+
 def imagen(nombre="foto.png"):
-    return SimpleUploadedFile(nombre, b"\x89PNG\r\n\x1a\n" + b"0" * 32, content_type="image/png")
+    return SimpleUploadedFile(nombre, PNG, content_type="image/png")
 
 
 @override_settings(MEDIA_ROOT=MEDIA_TEMPORAL)
@@ -132,6 +139,16 @@ class RegistroTests(TestCase):
         exe = SimpleUploadedFile("virus.exe", b"MZ", content_type="application/octet-stream")
         r = self.client.post(reverse("usuarios:registro"), self.datos_trabajador(documento=exe))
         self.assertIn("documento", r.context["form"].errors)
+
+    def test_archivo_con_contenido_falso_se_rechaza(self):
+        falso = SimpleUploadedFile(
+            "documento.png", b"<html>no soy una imagen</html>", content_type="image/png"
+        )
+        r = self.client.post(
+            reverse("usuarios:registro"), self.datos_trabajador(documento=falso)
+        )
+        self.assertIn("documento", r.context["form"].errors)
+        self.assertFalse(Usuario.objects.filter(correo="luis@example.com").exists())
 
     def test_aliado_exitoso_queda_aprobado(self):
         r = self.client.post(reverse("usuarios:registro"), self.datos_aliado())

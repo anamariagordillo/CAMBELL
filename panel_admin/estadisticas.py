@@ -25,6 +25,8 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 from xml.sax.saxutils import escape
 
+from config.exportacion import texto_seguro
+
 from anuncios.models import Anuncio
 from pagos.models import Pago
 from seguridad.models import ReporteSeguridad
@@ -450,18 +452,18 @@ def generar_excel(reporte):
 
     def unir(fila, texto, fuente):
         resumen.merge_cells(start_row=fila, start_column=1, end_row=fila, end_column=2)
-        celda = resumen.cell(row=fila, column=1, value=texto)
+        celda = resumen.cell(row=fila, column=1, value=texto_seguro(texto))
         celda.font = fuente
         return celda
 
     def cabecera(fila, titulo, columnas=("Indicador", "Valor")):
         resumen.merge_cells(start_row=fila, start_column=1, end_row=fila, end_column=2)
-        celda = resumen.cell(row=fila, column=1, value=titulo)
+        celda = resumen.cell(row=fila, column=1, value=texto_seguro(titulo))
         celda.font = Font(size=12, bold=True, color="1A1A1A")
         celda.fill = relleno_titulo
         fila += 1
         for columna, texto in enumerate(columnas, start=1):
-            celda = resumen.cell(row=fila, column=columna, value=texto)
+            celda = resumen.cell(row=fila, column=columna, value=texto_seguro(texto))
             celda.font = Font(bold=True, color="FFFFFF")
             celda.fill = relleno_naranja
         return fila + 1
@@ -470,7 +472,7 @@ def generar_excel(reporte):
         fila = cabecera(fila, titulo)
         for i, (clave, valor) in enumerate(filas):
             for columna, texto in ((1, clave), (2, valor)):
-                celda = resumen.cell(row=fila, column=columna, value=texto)
+                celda = resumen.cell(row=fila, column=columna, value=texto_seguro(texto))
                 if i % 2 == 1:
                     celda.fill = zebra
             fila += 1
@@ -565,7 +567,7 @@ def generar_excel(reporte):
             _fecha_hora(solicitud.fecha_finalizacion),
         ]
         for columna, valor in enumerate(valores, start=1):
-            celda = detalle.cell(row=fila_detalle, column=columna, value=valor)
+            celda = detalle.cell(row=fila_detalle, column=columna, value=texto_seguro(valor))
             if i % 2 == 1:
                 celda.fill = zebra
 

@@ -12,6 +12,8 @@ from reportlab.lib.styles import ParagraphStyle
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 from xml.sax.saxutils import escape
 
+from config.exportacion import texto_seguro
+
 MARCA = "Cambell"
 SLOGAN = "Conectamos el talento de tu barrio, con seguridad"
 COLUMNAS = ["Fecha", "Solicitud", "Cliente", "Monto total", "Comision (3%)", "Neto recibido"]
@@ -62,13 +64,16 @@ def generar_csv(pagos, trabajador, desde, hasta):
     escritor = csv.writer(salida)
     escritor.writerow([MARCA])
     escritor.writerow([SLOGAN])
-    escritor.writerow([f"Reporte de ingresos - {trabajador.nombre}"])
+    escritor.writerow([f"Reporte de ingresos - {texto_seguro(trabajador.nombre)}"])
     escritor.writerow([f"Periodo: {etiqueta_periodo(desde, hasta)} | Generado: {_ahora()}"])
     escritor.writerow([])
     escritor.writerow(COLUMNAS)
     for fecha, solicitud, cliente, monto, comision, neto in filas:
         # Números "limpios" (12345.60, sin separador de miles) para poder usarlos en una hoja de cálculo.
-        escritor.writerow([fecha, solicitud, cliente, f"{monto:.2f}", f"{comision:.2f}", f"{neto:.2f}"])
+        escritor.writerow([
+            fecha, texto_seguro(solicitud), texto_seguro(cliente),
+            f"{monto:.2f}", f"{comision:.2f}", f"{neto:.2f}",
+        ])
     escritor.writerow([])
     escritor.writerow(["Total neto", "", "", "", "", f"{total:.2f}"])
     # El BOM (\ufeff) hace que Excel en Windows muestre bien las tildes.
@@ -93,7 +98,7 @@ def generar_excel(pagos, trabajador, desde, hasta):
 
     fila_unida(1, MARCA, Font(size=18, bold=True, color=NARANJA_HEX))
     fila_unida(2, SLOGAN, Font(size=12, italic=True, color="6B6B6B"))
-    fila_unida(3, f"Reporte de ingresos - {trabajador.nombre}", Font(size=14, bold=True, color="1A1A1A"))
+    fila_unida(3, f"Reporte de ingresos - {texto_seguro(trabajador.nombre)}", Font(size=14, bold=True, color="1A1A1A"))
     fila_unida(4, f"Periodo: {etiqueta_periodo(desde, hasta)}   |   Generado: {_ahora()}",
                Font(size=11, color="666666"))
 
@@ -108,7 +113,10 @@ def generar_excel(pagos, trabajador, desde, hasta):
     fila = encabezado + 1
     zebra = PatternFill("solid", start_color="FFF6EE")
     for i, (fecha, solicitud, cliente, monto, comision, neto) in enumerate(filas):
-        valores = [fecha, solicitud, cliente, float(monto), float(comision), float(neto)]
+        valores = [
+            fecha, texto_seguro(solicitud), texto_seguro(cliente),
+            float(monto), float(comision), float(neto),
+        ]
         for c, valor in enumerate(valores, start=1):
             celda = hoja.cell(row=fila, column=c, value=valor)
             if c >= 4:

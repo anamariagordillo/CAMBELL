@@ -433,7 +433,9 @@ class TokenRecuperacion(models.Model):
     usuario = models.ForeignKey(
         Usuario, on_delete=models.CASCADE, related_name="tokens_recuperacion"
     )
-    token = models.CharField(max_length=100, unique=True)
+    # Se guarda el hash SHA-256, nunca el token que viaja en el correo. Así, si
+    # alguien lee la base de datos, no puede usar los enlaces de recuperación.
+    token_hash = models.CharField(max_length=64, unique=True)
     expiracion = models.DateTimeField()
     usado = models.BooleanField(default=False)
 

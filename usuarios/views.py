@@ -132,9 +132,9 @@ def recuperar_password(request):
             correo = form.cleaned_data["correo"]
             usuario = Usuario.objects.filter(correo__iexact=correo).first()
             if usuario is not None:
-                token = servicios.crear_token_recuperacion(usuario)
+                _, token = servicios.crear_token_recuperacion(usuario)
                 enlace = request.build_absolute_uri(
-                    reverse("usuarios:restablecer_password") + f"?token={token.token}"
+                    reverse("usuarios:restablecer_password") + f"?token={token}"
                 )
                 servicios.enviar_correo_recuperacion(usuario, enlace)
 

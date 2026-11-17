@@ -4,6 +4,7 @@ Equivale a UsuarioService (cambiarPassword, desactivarCuenta) y a
 RecuperacionPasswordService de la version Java. Se separa de las vistas para que
 las vistas queden cortas y las reglas se puedan probar por separado.
 """
+import hashlib
 import secrets
 from datetime import timedelta
 
@@ -113,14 +114,25 @@ def reiniciar_intentos_login_ip(request):
 
 
 # ------------------------------------------------------- Recuperar contrasena
+def _hash_token(token):
+    """Huella del token que se guarda en la base de datos."""
+    return hashlib.sha256(str(token).encode("utf-8")).hexdigest()
+
+
 def crear_token_recuperacion(usuario):
-    """Crea un token nuevo y anula los anteriores que siguieran sin usar."""
+    """Crea un token nuevo y anula los anteriores que siguieran sin usar.
+
+    Devuelve `(registro, token_en_claro)`. El token en claro solo se usa para
+    armar el enlace del correo; en la base queda únicamente su hash.
+    """
     TokenRecuperacion.objects.filter(usuario=usuario, usado=False).update(usado=True)
-    return TokenRecuperacion.objects.create(
+    token = secrets.token_urlsafe(32)
+    registro = TokenRecuperacion.objects.create(
         usuario=usuario,
-        token=secrets.token_urlsafe(32),
+        token_hash=_hash_token(token),
         expiracion=timezone.now() + timedelta(hours=settings.HORAS_TOKEN_RECUPERACION),
     )
+    return registro, token
 
 
 def obtener_token_valido(token):
@@ -128,7 +140,7 @@ def obtener_token_valido(token):
     if not token:
         return None
     return TokenRecuperacion.objects.filter(
-        token=token,
+        token_hash=_hash_token(token),
         usado=False,
         expiracion__gt=timezone.now(),
     ).select_related("usuario").first()

@@ -50,16 +50,31 @@ class IniciarSesionView(LoginView):
     def get_default_redirect_url(self):
         return resolve_url(destino_para(self.request.user))
 
+    def post(self, request, *args, **kwargs):
+        # Se revisa antes de autenticar: así una conexión que ya falló muchas
+        # veces no sigue consumiendo consultas a la base de datos.
+        if servicios.login_bloqueado_por_ip(request):
+            form = self.get_form()
+            form.add_error(
+                None,
+                "Demasiados intentos fallidos desde esta conexión. "
+                "Espera unos minutos e inténtalo de nuevo.",
+            )
+            return self.render_to_response(self.get_context_data(form=form))
+        return super().post(request, *args, **kwargs)
+
     def form_invalid(self, form):
         # Cada intento fallido suma. Al llegar al límite, la cuenta se bloquea
         # temporalmente (ver usuarios/servicios.py).
         servicios.registrar_intento_fallido(form.data.get("username"))
+        servicios.registrar_fallo_login_ip(self.request)
         return super().form_invalid(form)
 
     def form_valid(self, form):
         respuesta = super().form_valid(form)
         # Entró bien: se limpia el contador de intentos.
         servicios.reiniciar_intentos(self.request.user)
+        servicios.reiniciar_intentos_login_ip(self.request)
         # Igual que Java: si la contraseña no cumple la política vigente,
         # se marca para obligar el cambio antes de seguir navegando.
         if not servicios.cumple_politica(form.cleaned_data.get("password", "")):

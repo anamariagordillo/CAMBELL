@@ -2,6 +2,7 @@
 from datetime import timedelta
 
 from django.core import mail
+from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -180,6 +181,10 @@ class CambiarPasswordTests(BaseCuentaTests):
 
 
 class IntentosFallidosTests(BaseCuentaTests):
+    def setUp(self):
+        super().setUp()
+        cache.clear()
+
     def entrar(self, correo, password):
         return self.client.post(reverse("usuarios:login"), {"username": correo, "password": password})
 
@@ -230,6 +235,34 @@ class IntentosFallidosTests(BaseCuentaTests):
         self.entrar("cli@example.com", "mala")
         usuario.refresh_from_db()
         self.assertEqual(usuario.intentos_fallidos, 0)
+
+    @override_settings(MAX_INTENTOS_LOGIN_IP=3)
+    def test_limite_de_intentos_por_conexion(self):
+        self.crear_cliente()
+        # Se prueban cuentas distintas: el bloqueo por cuenta no frena esto.
+        for i in range(3):
+            self.entrar(f"nadie{i}@example.com", "mala")
+
+        r = self.entrar("cli@example.com", PASSWORD)
+
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Demasiados intentos fallidos desde esta conexión")
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    @override_settings(MAX_INTENTOS_LOGIN_IP=3)
+    def test_otra_conexion_no_queda_bloqueada(self):
+        usuario = self.crear_cliente()
+        for i in range(3):
+            self.entrar(f"nadie{i}@example.com", "mala")
+
+        r = self.client.post(
+            reverse("usuarios:login"),
+            {"username": usuario.correo, "password": PASSWORD},
+            REMOTE_ADDR="10.0.0.2",
+        )
+
+        self.assertRedirects(r, reverse("solicitudes:nueva"))
+        self.assertIn("_auth_user_id", self.client.session)
 
 
 class PerfilTests(BaseCuentaTests):

@@ -249,3 +249,6 @@ MAX_INTENTOS_FALLIDOS = int(os.getenv("MAX_INTENTOS_FALLIDOS", "5"))
 MINUTOS_BLOQUEO = int(os.getenv("MINUTOS_BLOQUEO", "15"))
 # Horas de vigencia del enlace para restablecer la contrasena.
 HORAS_TOKEN_RECUPERACION = int(os.getenv("HORAS_TOKEN_RECUPERACION", "1"))
+# Intentos fallidos permitidos desde una misma conexión (IP) antes de frenar.
+MAX_INTENTOS_LOGIN_IP = int(os.getenv("MAX_INTENTOS_LOGIN_IP", "20"))
+MINUTOS_BLOQUEO_LOGIN_IP = int(os.getenv("MINUTOS_BLOQUEO_LOGIN_IP", "15"))

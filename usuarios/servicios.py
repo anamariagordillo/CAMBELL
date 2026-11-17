@@ -8,6 +8,7 @@ import secrets
 from datetime import timedelta
 
 from django.conf import settings
+from django.core.cache import cache
 from django.core.mail import send_mail
 from django.utils import timezone
 
@@ -82,6 +83,33 @@ def reiniciar_intentos(usuario):
         usuario.intentos_fallidos = 0
         usuario.bloqueado_hasta = None
         usuario.save(update_fields=["intentos_fallidos", "bloqueado_hasta"])
+
+
+# ------------------------------------------------ Límite de intentos por conexión
+# El bloqueo por cuenta no frena a quien prueba muchas cuentas distintas desde
+# una misma conexión. Este contador vive en la caché y se reinicia al entrar
+# bien. Con varios procesos conviene usar una caché compartida (ver SEGURIDAD.md).
+def _clave_login_ip(request):
+    ip = request.META.get("REMOTE_ADDR") or "desconocida"
+    return f"login_intentos_ip:{ip}"
+
+
+def login_bloqueado_por_ip(request):
+    """True si esta conexión ya superó el máximo de intentos fallidos."""
+    return cache.get(_clave_login_ip(request), 0) >= settings.MAX_INTENTOS_LOGIN_IP
+
+
+def registrar_fallo_login_ip(request):
+    """Suma un intento fallido a la conexión actual con una ventana de tiempo."""
+    clave = _clave_login_ip(request)
+    try:
+        cache.incr(clave)
+    except ValueError:
+        cache.set(clave, 1, settings.MINUTOS_BLOQUEO_LOGIN_IP * 60)
+
+
+def reiniciar_intentos_login_ip(request):
+    cache.delete(_clave_login_ip(request))
 
 
 # ------------------------------------------------------- Recuperar contrasena

@@ -62,6 +62,44 @@ class TokensTests(TestCase):
         self.assertEqual(eliminar_tokens(self.usuario), 2)
         self.assertEqual(contar_dispositivos(self.usuario), 0)
 
+    def test_un_token_ajeno_pasa_a_la_cuenta_actual(self):
+        """Un token pertenece a un solo dispositivo: no debe quedar en dos cuentas."""
+        otro = crear_usuario("otro@example.com")
+        registrar_token(otro, "token-compartido")
+
+        registrar_token(self.usuario, "token-compartido")
+
+        self.assertFalse(
+            DispositivoNotificacion.objects.filter(
+                usuario=otro, fcm_token="token-compartido"
+            ).exists()
+        )
+        self.assertTrue(
+            DispositivoNotificacion.objects.filter(
+                usuario=self.usuario, fcm_token="token-compartido"
+            ).exists()
+        )
+
+    def test_token_con_caracteres_raros_no_se_guarda(self):
+        self.assertEqual(registrar_token(self.usuario, "token con espacios"), 0)
+        self.assertEqual(registrar_token(self.usuario, "x" * 501), 0)
+        self.assertFalse(DispositivoNotificacion.objects.exists())
+
+    @override_settings(MAX_TOKENS_PUSH_POR_USUARIO=2)
+    def test_se_respeta_el_maximo_de_tokens_por_cuenta(self):
+        registrar_token(self.usuario, "token-1")
+        registrar_token(self.usuario, "token-2")
+
+        total = registrar_token(self.usuario, "token-3")
+
+        self.assertEqual(total, 2)
+        tokens = set(
+            DispositivoNotificacion.objects.filter(usuario=self.usuario)
+            .values_list("fcm_token", flat=True)
+        )
+        # Se descarta el más viejo y se conserva el dispositivo nuevo.
+        self.assertEqual(tokens, {"token-2", "token-3"})
+
 
 class EnvioPushTests(TestCase):
     def setUp(self):
@@ -120,6 +158,13 @@ class EndpointsPushTests(TestCase):
         respuesta = self.client.post(reverse("mensajeria:registrar_push"), {"token": ""})
         self.assertEqual(respuesta.status_code, 400)
         self.assertFalse(respuesta.json()["ok"])
+
+    def test_registrar_token_invalido_devuelve_error_400(self):
+        respuesta = self.client.post(
+            reverse("mensajeria:registrar_push"), {"token": "no vale con espacios"}
+        )
+        self.assertEqual(respuesta.status_code, 400)
+        self.assertFalse(DispositivoNotificacion.objects.exists())
 
     def test_desactivar_borra_los_tokens_y_redirige(self):
         registrar_token(self.usuario, "token-web")

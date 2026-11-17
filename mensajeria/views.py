@@ -100,6 +100,8 @@ def registrar_push(request):
     token = (request.POST.get("token") or "").strip()
     if not token:
         return JsonResponse({"ok": False, "error": "Falta el token del dispositivo."}, status=400)
+    if not push.token_valido(token):
+        return JsonResponse({"ok": False, "error": "El token del dispositivo no es válido."}, status=400)
 
     total = push.registrar_token(request.user, token)
     return JsonResponse({"ok": True, "dispositivos": total})

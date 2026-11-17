@@ -224,6 +224,8 @@ CLAVE_CIFRADO = os.getenv("CLAVE_CIFRADO", "") or SECRET_KEY
 FCM_HABILITADO = _bool(os.getenv("FCM_HABILITADO"), False)
 FCM_CREDENCIALES = _ruta(os.getenv("FCM_CREDENCIALES", ""))
 FCM_VAPID_PUBLIC_KEY = os.getenv("FCM_VAPID_PUBLIC_KEY", "")
+# Dispositivos (tokens) que puede registrar una misma cuenta.
+MAX_TOKENS_PUSH_POR_USUARIO = int(os.getenv("MAX_TOKENS_PUSH_POR_USUARIO", "10"))
 
 # Configuración pública de la app Web de Firebase. No es secreta: la usa el
 # navegador para obtener el token del dispositivo. El backend usa el JSON de la

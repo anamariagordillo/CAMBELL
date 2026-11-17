@@ -10,6 +10,7 @@ Si falta cualquiera de las tres cosas, la función no hace nada y la bandeja de
 notificaciones sigue funcionando normalmente.
 """
 import logging
+import re
 
 from django.conf import settings
 
@@ -122,15 +123,43 @@ def enviar_push(usuario, notificacion):
 
 
 # ------------------------------------------------------------------ Tokens
+# Un token FCM tiene letras, números y unos pocos separadores; se limita el
+# tamaño y el alfabeto para no guardar basura ni reventar la columna (500).
+_TOKEN_VALIDO = re.compile(r"^[A-Za-z0-9_\-:.]+$")
+
+
+def token_valido(token):
+    token = (token or "").strip()
+    return bool(token) and len(token) <= 500 and bool(_TOKEN_VALIDO.match(token))
+
+
 def registrar_token(usuario, token):
     """Guarda el token del dispositivo si no estaba. Devuelve el total del usuario."""
     token = (token or "").strip()
-    if not token:
+    if not token_valido(token):
         return contar_dispositivos(usuario)
 
-    DispositivoNotificacion.objects.get_or_create(
+    # Un token es de un solo dispositivo: si otra cuenta lo había registrado,
+    # se quita de allí para que no reciba notificaciones ajenas.
+    DispositivoNotificacion.objects.filter(fcm_token=token).exclude(
+        usuario=usuario
+    ).delete()
+
+    ya_estaba = DispositivoNotificacion.objects.filter(
         usuario=usuario, fcm_token=token
-    )
+    ).exists()
+    if not ya_estaba:
+        # Se mantiene un máximo por cuenta y se descarta el más viejo al llegar
+        # al tope, para que un usuario no pueda llenar la base de tokens.
+        maximo = int(getattr(settings, "MAX_TOKENS_PUSH_POR_USUARIO", 10))
+        while contar_dispositivos(usuario) >= maximo:
+            viejo = DispositivoNotificacion.objects.filter(
+                usuario=usuario
+            ).order_by("fecha_registro", "id").first()
+            if viejo is None:
+                break
+            viejo.delete()
+        DispositivoNotificacion.objects.create(usuario=usuario, fcm_token=token)
     return contar_dispositivos(usuario)
 
 

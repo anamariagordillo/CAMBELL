@@ -12,6 +12,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from mensajeria.servicios import crear_notificacion
+from usuarios.models import Rol
 
 from .models import Suscripcion
 from .servicios import ErrorPago
@@ -45,6 +46,12 @@ def esta_activa(usuario):
     )
 
 
+def _exigir_trabajador(usuario):
+    """El plan premium es un beneficio de los trabajadores, no de clientes ni aliados."""
+    if usuario.rol != Rol.TRABAJADOR:
+        raise ErrorPago("Solo los trabajadores pueden contratar la suscripción premium.")
+
+
 def _sumar_un_mes(momento):
     """Suma un mes calendario, sin pasarse del último día del mes destino."""
     anio = momento.year + (momento.month // 12)
@@ -55,6 +62,7 @@ def _sumar_un_mes(momento):
 
 def contratar(usuario):
     """Cobra el primer mes y activa (o renueva) el plan premium."""
+    _exigir_trabajador(usuario)
     if not pago_aprobado():
         raise ErrorPago(
             "Tu pago fue rechazado por la pasarela. Verifica tu método de pago e inténtalo de nuevo."
@@ -81,6 +89,7 @@ def contratar(usuario):
 
 def cancelar(usuario):
     """Apaga la renovación automática; los beneficios siguen hasta el vencimiento."""
+    _exigir_trabajador(usuario)
     suscripcion = de_usuario(usuario)
     if suscripcion is None:
         raise ErrorPago("No tienes una suscripción activa.")

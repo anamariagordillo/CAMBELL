@@ -10,6 +10,8 @@ from solicitudes.models import CategoriaServicio, EstadoSolicitud, Solicitud
 from usuarios.models import EstadoVerificacion, Rol, Usuario
 
 from .models import Pago, Reembolso, Suscripcion
+from .servicios import ErrorPago
+from . import suscripcion as servicio
 
 
 def crear_usuario(correo, rol, **extra):
@@ -85,6 +87,23 @@ class SuscripcionTests(TestCase):
         r = self.client.get(reverse("pagos:suscripcion"))
         self.assertEqual(r.status_code, 302)
         self.assertIn(reverse("usuarios:login"), r["Location"])
+
+    def test_un_cliente_no_puede_contratar(self):
+        cliente = crear_usuario("cliente@example.com", Rol.CLIENTE, telefono="3003330005")
+        self.client.force_login(cliente)
+
+        r = self.client.post(reverse("pagos:contratar_suscripcion"))
+
+        self.assertEqual(r.status_code, 403)
+        self.assertFalse(Suscripcion.objects.exists())
+
+    def test_el_servicio_tambien_rechaza_otros_roles(self):
+        cliente = crear_usuario("cliente2@example.com", Rol.CLIENTE, telefono="3003330006")
+
+        with self.assertRaisesMessage(ErrorPago, "Solo los trabajadores"):
+            servicio.contratar(cliente)
+
+        self.assertFalse(Suscripcion.objects.exists())
 
 
 class ReembolsoTests(TestCase):

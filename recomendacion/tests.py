@@ -6,6 +6,8 @@ from pathlib import Path
 from unittest import mock
 
 from django.core.management import call_command
+from django.contrib.messages import get_messages
+from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -316,6 +318,10 @@ class RecomendacionTests(BaseRecomendacionTests):
 
 
 class VistaRecomendacionTests(BaseRecomendacionTests):
+    def setUp(self):
+        super().setUp()
+        cache.clear()
+
     def test_el_cliente_ve_sus_recomendaciones(self):
         solicitud = self.solicitud()
         self.client.force_login(self.cliente)
@@ -362,6 +368,20 @@ class VistaRecomendacionTests(BaseRecomendacionTests):
         self.assertRedirects(
             respuesta, reverse("recomendacion:ver", args=[solicitud.id])
         )
+
+    @override_settings(RECOMENDACION_REGENERACIONES_POR_MINUTO=2)
+    def test_regenerar_tiene_limite_por_usuario(self):
+        solicitud = self.solicitud()
+        self.client.force_login(self.cliente)
+        for _ in range(2):
+            self.client.post(reverse("recomendacion:regenerar", args=[solicitud.id]))
+
+        respuesta = self.client.post(
+            reverse("recomendacion:regenerar", args=[solicitud.id])
+        )
+
+        mensajes = [str(m) for m in get_messages(respuesta.wsgi_request)]
+        self.assertTrue(any("Espera un minuto" in m for m in mensajes))
 
 
 class SeedRecomendacionesTests(TestCase):

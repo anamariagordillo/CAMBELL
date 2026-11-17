@@ -199,6 +199,10 @@ RECOMENDACION_PESOS = {
     "premium": float(os.getenv("PESO_PREMIUM", "5")),
 }
 RECOMENDACION_TOP = int(os.getenv("RECOMENDACION_TOP", "3"))
+# Actualizaciones manuales del ranking permitidas por minuto y por usuario.
+RECOMENDACION_REGENERACIONES_POR_MINUTO = int(
+    os.getenv("RECOMENDACION_REGENERACIONES_POR_MINUTO", "5")
+)
 RECOMENDACION_RUTA_MODELO = Path(
     os.getenv("RECOMENDACION_RUTA_MODELO", BASE_DIR / "recomendacion" / "modelos" / "clasificador.joblib")
 )

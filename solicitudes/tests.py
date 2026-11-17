@@ -5,7 +5,7 @@ from mensajeria.models import Notificacion
 from usuarios.models import EstadoVerificacion, Rol, Usuario
 
 from . import servicios
-from .models import CategoriaServicio, EstadoSolicitud, MAX_DESCRIPCION, Solicitud
+from .models import CategoriaServicio, Calificacion, EstadoSolicitud, MAX_DESCRIPCION, Solicitud
 from .servicios import ErrorSolicitud
 
 
@@ -106,6 +106,25 @@ class SolicitudesServicioTests(TestCase):
         servicios.finalizar_con_evidencia(s.id, "evidencias/foto.png")
         with self.assertRaisesMessage(ErrorSolicitud, "entre 1 y 5"):
             servicios.calificar(s.id, 6, "", self.cliente)
+
+    def test_calificar_guarda_el_modelo_calificacion(self):
+        s = self.nueva()
+        servicios.aceptar(s.id, self.trabajador)
+        servicios.finalizar_con_evidencia(s.id, "evidencias/foto.png")
+
+        servicios.calificar(s.id, 4, "Buen trabajo", self.cliente)
+
+        calificacion = Calificacion.objects.get(solicitud=s)
+        self.assertEqual(calificacion.puntuacion, 4)
+        self.assertEqual(calificacion.comentario, "Buen trabajo")
+
+    def test_calificacion_no_numerica_no_rompe(self):
+        s = self.nueva()
+        servicios.aceptar(s.id, self.trabajador)
+        servicios.finalizar_con_evidencia(s.id, "evidencias/foto.png")
+
+        with self.assertRaisesMessage(ErrorSolicitud, "entre 1 y 5"):
+            servicios.calificar(s.id, "cinco", "", self.cliente)
 
     def test_finalizar_con_evidencia_exige_estado_aceptada(self):
         s = self.nueva()

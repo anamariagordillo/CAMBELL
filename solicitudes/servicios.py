@@ -7,7 +7,7 @@ from django.utils import timezone
 
 from usuarios.models import EstadoVerificacion, Rol
 
-from .models import EstadoSolicitud, Solicitud
+from .models import Calificacion, EstadoSolicitud, Solicitud
 from .observadores import EventoSolicitud, TipoEvento, notificador
 
 # Sin letras ni números que se confunden entre sí (0/O, 1/I).
@@ -170,20 +170,38 @@ def finalizar_con_evidencia(solicitud_id, evidencia):
     return solicitud
 
 
+@transaction.atomic
 def calificar(solicitud_id, calificacion, comentario, cliente):
     solicitud = _buscar(solicitud_id)
     if solicitud.estado != EstadoSolicitud.COMPLETADA:
         raise ErrorSolicitud("Solo puedes calificar servicios que ya estén completados.")
     if solicitud.cliente_id != cliente.id:
         raise ErrorSolicitud("Solo el cliente que solicitó el servicio puede calificarlo.")
-    if solicitud.calificacion is not None:
-        raise ErrorSolicitud("Este servicio ya fue calificado.")
-    if calificacion is None or not (1 <= calificacion <= 5):
+
+    try:
+        calificacion = int(calificacion)
+    except (TypeError, ValueError):
+        raise ErrorSolicitud("La calificación debe estar entre 1 y 5 estrellas.")
+    if not (1 <= calificacion <= 5):
         raise ErrorSolicitud("La calificación debe estar entre 1 y 5 estrellas.")
 
-    solicitud.calificacion = calificacion
-    solicitud.comentario = comentario or ""
-    solicitud.save()
+    # Solo se guarda si la solicitud aún no tenía calificación: si dos envíos
+    # llegan a la vez, solo el primero gana y el otro recibe el aviso.
+    comentario = (comentario or "")[:500]
+    afectadas = Solicitud.objects.filter(
+        pk=solicitud_id, calificacion__isnull=True
+    ).update(calificacion=calificacion, comentario=comentario)
+
+    if afectadas == 0:
+        raise ErrorSolicitud("Este servicio ya fue calificado.")
+
+    solicitud = _buscar(solicitud_id)
+    # Además de los campos de la solicitud, se guarda el modelo Calificacion
+    # (la tabla ya existía, pero no se estaba usando).
+    Calificacion.objects.update_or_create(
+        solicitud=solicitud,
+        defaults={"puntuacion": calificacion, "comentario": comentario},
+    )
     notificador.notificar(EventoSolicitud(TipoEvento.CALIFICADA, solicitud))
     return solicitud
 

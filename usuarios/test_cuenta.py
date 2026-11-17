@@ -4,12 +4,14 @@ from datetime import timedelta
 
 from django.core import mail
 from django.core.cache import cache
+from django.core.exceptions import ValidationError
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from . import servicios
 from .models import CoberturaTrabajador, EstadoVerificacion, Rol, TokenRecuperacion, Usuario
+from .politicas import validar_password
 
 PASSWORD = "Clave1234"
 PASSWORD_NUEVA = "NuevaClave99"
@@ -31,6 +33,16 @@ class BaseCuentaTests(TestCase):
     def crear_token(self, usuario):
         """Devuelve (registro, token en claro) usando el servicio real."""
         return servicios.crear_token_recuperacion(usuario)
+
+
+class ValidacionPasswordTests(TestCase):
+    def test_rechaza_una_contrasena_comun(self):
+        with self.assertRaisesMessage(ValidationError, "demasiado común"):
+            validar_password("iloveyou")
+
+    def test_acepta_una_contrasena_fuerte(self):
+        # No lanza: la política propia también la aceptaría.
+        validar_password("CambellSegura123")
 
 
 class RecuperarPasswordTests(BaseCuentaTests):

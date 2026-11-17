@@ -61,3 +61,15 @@ class TransporteSeguroTests(SimpleTestCase):
             SECRET_KEY="clave-de-prueba",
         )
         self.assertEqual(salida, "False False False 0")
+
+
+class ValidadoresPasswordTests(SimpleTestCase):
+    def test_las_reglas_de_django_estan_configuradas(self):
+        from django.conf import settings
+
+        nombres = [validador["NAME"] for validador in settings.AUTH_PASSWORD_VALIDATORS]
+
+        self.assertTrue(any(n.endswith("MinimumLengthValidator") for n in nombres))
+        self.assertTrue(any(n.endswith("CommonPasswordValidator") for n in nombres))
+        self.assertTrue(any(n.endswith("NumericPasswordValidator") for n in nombres))
+        self.assertTrue(any(n.endswith("UserAttributeSimilarityValidator") for n in nombres))

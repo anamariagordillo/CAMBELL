@@ -8,7 +8,7 @@ from solicitudes.models import CategoriaServicio
 from .catalogos import OFICIOS, TIPOS_ALIADO
 from .localidades import LOCALIDADES, nombres_localidades
 from .models import CoberturaTrabajador, EstadoVerificacion, Rol, Usuario
-from .politicas import MSG_PASSWORD, PATRON_PASSWORD
+from .politicas import MSG_PASSWORD, PATRON_PASSWORD, validar_password
 from .validadores import validar_archivo
 
 ROLES_REGISTRABLES = [
@@ -63,7 +63,10 @@ class RegistroForm(forms.ModelForm):
     correo = forms.EmailField(label="Correo")
     password = forms.CharField(
         label="Contraseña", min_length=8, max_length=64, strip=False,
-        validators=[RegexValidator(r"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$", MSG_PASSWORD)],
+        validators=[
+            RegexValidator(r"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$", MSG_PASSWORD),
+            validar_password,
+        ],
     )
     confirm_password = forms.CharField(label="Confirmar contraseña", strip=False, required=False)
     rol = forms.ChoiceField(
@@ -249,7 +252,7 @@ class RestablecerPasswordForm(forms.Form):
         min_length=8,
         max_length=64,
         strip=False,
-        validators=[RegexValidator(PATRON_PASSWORD, MSG_PASSWORD)],
+        validators=[RegexValidator(PATRON_PASSWORD, MSG_PASSWORD), validar_password],
         widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
     )
     confirmar_password = forms.CharField(
@@ -284,7 +287,7 @@ class CambiarPasswordForm(forms.Form):
         min_length=8,
         max_length=64,
         strip=False,
-        validators=[RegexValidator(PATRON_PASSWORD, MSG_PASSWORD)],
+        validators=[RegexValidator(PATRON_PASSWORD, MSG_PASSWORD), validar_password],
         widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
     )
     confirmar_password = forms.CharField(

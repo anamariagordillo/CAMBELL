@@ -20,3 +20,14 @@ MSG_PASSWORD = (
 def cumple_politica(password):
     """Devuelve True si la contrasena cumple la politica vigente."""
     return bool(password and _PATRON_COMPILADO.match(password))
+
+
+def validar_password(password):
+    """Aplica tambien las reglas de Django (comunes, numericas, longitud).
+
+    Se usa como validador de los formularios. La politica propia sigue siendo
+    la que exige mayuscula, minuscula y numero.
+    """
+    from django.contrib.auth.password_validation import validate_password
+
+    validate_password(password)

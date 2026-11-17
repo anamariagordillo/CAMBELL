@@ -138,7 +138,24 @@ LOGOUT_REDIRECT_URL = "usuarios:login"
 
 # La contrasena se valida con reglas propias en el formulario de registro
 # (8-64 caracteres, mayuscula, minuscula y numero), igual que en la version Java.
-AUTH_PASSWORD_VALIDATORS = []
+# Reglas de Django que complementan la política de `usuarios/politicas.py`.
+# La política propia exige mayúscula, minúscula y número; estas validan además
+# longitud mínima, contraseñas comunes y contraseñas solo numéricas.
+AUTH_PASSWORD_VALIDATORS = [
+    {
+        "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
+    },
+    {
+        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
+        "OPTIONS": {"min_length": 8},
+    },
+    {
+        "NAME": "django.contrib.auth.password_validation.CommonPasswordValidator",
+    },
+    {
+        "NAME": "django.contrib.auth.password_validation.NumericPasswordValidator",
+    },
+]
 
 # --- Internacionalizacion ----------------------------------------------------
 LANGUAGE_CODE = "es-co"

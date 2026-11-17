@@ -1,7 +1,9 @@
 """Pruebas de la Fase 1C: suscripción premium simulada y reembolsos."""
 from datetime import timedelta
+from unittest import mock
 
 from django.contrib.messages import get_messages
+from django.db import IntegrityError
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -167,3 +169,19 @@ class ReembolsoTests(TestCase):
             reverse("panel_admin:iniciar_reembolso", args=[self.pago.id])
         )
         self.assertEqual(r.status_code, 403)
+
+    def test_si_dos_reembolsos_chocan_se_informa_sin_romper(self):
+        self.client.force_login(self.admin)
+        with mock.patch(
+            "pagos.reembolsos.Reembolso.objects.create",
+            side_effect=IntegrityError,
+        ):
+            r = self.client.post(
+                reverse("panel_admin:iniciar_reembolso", args=[self.pago.id]),
+                {"motivo": "Servicio no realizado"},
+            )
+
+        self.assertIn("ya fue reembolsado", " ".join(mensajes(r)))
+        self.pago.refresh_from_db()
+        self.assertEqual(self.pago.estado, Pago.Estado.COMPLETADO)
+        self.assertFalse(Reembolso.objects.exists())

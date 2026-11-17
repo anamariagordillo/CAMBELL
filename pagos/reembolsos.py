@@ -1,4 +1,5 @@
 """Reembolsos simulados de pagos completados (ReembolsoService.java)."""
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from mensajeria.servicios import crear_notificacion
@@ -26,13 +27,15 @@ def pagos_reembolsados():
     return set(Reembolso.objects.values_list("pago_id", flat=True))
 
 
+@transaction.atomic
 def reembolsar(pago_id, motivo=None):
     """Marca el pago como reembolsado y avisa al cliente.
 
     El dinero no se mueve de verdad: igual que el resto de pagos, es una simulación.
     """
     try:
-        pago = Pago.objects.select_related(
+        # Bloquea el pago para que dos reembolsos simultáneos no avancen juntos.
+        pago = Pago.objects.select_for_update().select_related(
             "solicitud", "cliente", "trabajador"
         ).get(pk=pago_id)
     except Pago.DoesNotExist:
@@ -43,13 +46,18 @@ def reembolsar(pago_id, motivo=None):
     if pago.estado != Pago.Estado.COMPLETADO:
         raise ErrorPago("Solo se pueden reembolsar pagos completados.")
 
-    reembolso = Reembolso.objects.create(
-        pago=pago,
-        monto=pago.monto_total,
-        motivo=(motivo or "").strip()[:1000] or "Disputa justificada",
-        estado=Reembolso.Estado.PROCESADO,
-        fecha=timezone.now(),
-    )
+    try:
+        with transaction.atomic():
+            reembolso = Reembolso.objects.create(
+                pago=pago,
+                monto=pago.monto_total,
+                motivo=(motivo or "").strip()[:1000] or "Disputa justificada",
+                estado=Reembolso.Estado.PROCESADO,
+                fecha=timezone.now(),
+            )
+    except IntegrityError:
+        # Dos solicitudes a la vez: la regla "un reembolso por pago" la frena la base.
+        raise ErrorPago("Este pago ya fue reembolsado")
 
     pago.estado = Pago.Estado.REEMBOLSADO
     pago.save(update_fields=["estado"])

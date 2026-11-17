@@ -3,7 +3,7 @@ from django import forms
 from pagos.models import MetodoPago
 from usuarios.localidades import LOCALIDADES, barrios_de
 
-from .models import CategoriaServicio, Solicitud
+from .models import CategoriaServicio, MAX_DESCRIPCION, Solicitud
 
 PRECIO_MINIMO = 15000
 
@@ -34,7 +34,8 @@ class SolicitudForm(forms.ModelForm):
         }
         widgets = {
             "descripcion": forms.Textarea(attrs={
-                "rows": 3, "placeholder": "Ej. Necesito arreglar una fuga en la cocina...",
+                "rows": 3, "maxlength": MAX_DESCRIPCION,
+                "placeholder": "Ej. Necesito arreglar una fuga en la cocina...",
             }),
             # Estos cuatro los llena el JavaScript del mapa; la persona no los escribe.
             "localidad": forms.HiddenInput(attrs={"id": "inputLocalidad"}),

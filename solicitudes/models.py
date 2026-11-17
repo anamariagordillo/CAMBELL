@@ -36,8 +36,13 @@ class Urgencia(models.TextChoices):
     ALTA = "ALTA", "Alta"
 
 
+# Límite de la descripción. Se aplica en el modelo/formulario y, por si el
+# texto llega por otra vía (importación, API), también al clasificarlo.
+MAX_DESCRIPCION = 2000
+
+
 class Solicitud(models.Model):
-    descripcion = models.TextField()
+    descripcion = models.TextField(max_length=MAX_DESCRIPCION)
     zona = models.CharField(max_length=200, blank=True)
     localidad = models.CharField(max_length=100, blank=True)
     barrio = models.CharField(max_length=100, blank=True)

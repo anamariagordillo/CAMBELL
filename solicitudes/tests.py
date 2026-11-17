@@ -5,7 +5,7 @@ from mensajeria.models import Notificacion
 from usuarios.models import EstadoVerificacion, Rol, Usuario
 
 from . import servicios
-from .models import CategoriaServicio, EstadoSolicitud, Solicitud
+from .models import CategoriaServicio, EstadoSolicitud, MAX_DESCRIPCION, Solicitud
 from .servicios import ErrorSolicitud
 
 
@@ -158,6 +158,16 @@ class NuevaSolicitudVistaTests(TestCase):
         self.client.force_login(self.cliente)
         r = self.client.post(reverse("solicitudes:nueva"), self.datos(barrio="Barrio Inventado"))
         self.assertIn("barrio", r.context["form"].errors)
+
+    def test_descripcion_demasiado_larga_no_se_acepta(self):
+        self.client.force_login(self.cliente)
+        r = self.client.post(
+            reverse("solicitudes:nueva"),
+            self.datos(descripcion="a" * (MAX_DESCRIPCION + 1)),
+        )
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("descripcion", r.context["form"].errors)
+        self.assertFalse(Solicitud.objects.exists())
 
     def test_un_trabajador_no_puede_crear_solicitudes(self):
         trabajador = crear_usuario("trab2@example.com", Rol.TRABAJADOR)

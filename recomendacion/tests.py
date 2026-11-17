@@ -11,7 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from pagos.models import Suscripcion
-from solicitudes.models import EstadoSolicitud, Solicitud, Urgencia
+from solicitudes.models import EstadoSolicitud, MAX_DESCRIPCION, Solicitud, Urgencia
 from solicitudes.servicios import crear_solicitud
 from usuarios.cobertura import distancia_km
 from usuarios.models import (
@@ -136,6 +136,17 @@ class ClasificadorTests(TestCase):
         self.assertTrue(resumen.startswith("Plomería: "))
         self.assertLessEqual(len(resumen), 175)
         self.assertTrue(resumen.endswith("…"))
+
+    def test_texto_gigante_se_recorta_antes_de_clasificar(self):
+        modelo = mock.Mock()
+        modelo.classes_ = ["BAJA", "MEDIA", "ALTA"]
+        modelo.predict_proba.return_value = [[0.1, 0.2, 0.7]]
+
+        with mock.patch.object(clasificador, "_modelo_en_memoria", return_value=modelo):
+            clasificador.clasificar("a" * (MAX_DESCRIPCION + 500))
+
+        texto_clasificado = modelo.predict_proba.call_args[0][0][0]
+        self.assertEqual(len(texto_clasificado), MAX_DESCRIPCION)
 
     @override_settings(RECOMENDACION_RUTA_MODELO=RUTA_MODELO)
     def test_comando_entrenar_clasificador(self):

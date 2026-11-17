@@ -14,7 +14,7 @@ from pathlib import Path
 import joblib
 from django.conf import settings
 
-from solicitudes.models import Urgencia
+from solicitudes.models import MAX_DESCRIPCION, Urgencia
 
 logger = logging.getLogger(__name__)
 
@@ -161,7 +161,9 @@ def _clasificar_por_reglas(texto):
 
 def clasificar(texto):
     """Devuelve (urgencia, confianza de 0 a 100)."""
-    texto = (texto or "").strip()
+    # Se recorta por si el texto llega sin pasar por el formulario: así una
+    # descripción gigante no consume CPU ni memoria en el clasificador.
+    texto = (texto or "").strip()[:MAX_DESCRIPCION]
     if not texto:
         return Urgencia.MEDIA, 0.0
 

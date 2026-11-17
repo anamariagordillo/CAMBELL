@@ -110,6 +110,26 @@ else:
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# --- Transporte seguro -------------------------------------------------------
+# Con DEBUG=False se activan HTTPS obligatorio, cookies solo por HTTPS y HSTS.
+# Se pueden ajustar por variables de entorno si el proxy ya hace la redirección.
+SECURE_SSL_REDIRECT = _bool(os.getenv("SECURE_SSL_REDIRECT"), not DEBUG)
+SESSION_COOKIE_SECURE = _bool(os.getenv("SESSION_COOKIE_SECURE"), not DEBUG)
+CSRF_COOKIE_SECURE = _bool(os.getenv("CSRF_COOKIE_SECURE"), not DEBUG)
+SECURE_HSTS_SECONDS = int(os.getenv("SECURE_HSTS_SECONDS", "0" if DEBUG else "31536000"))
+SECURE_HSTS_INCLUDE_SUBDOMAINS = _bool(
+    os.getenv("SECURE_HSTS_INCLUDE_SUBDOMAINS"), not DEBUG
+)
+SECURE_HSTS_PRELOAD = _bool(os.getenv("SECURE_HSTS_PRELOAD"), not DEBUG)
+SECURE_CONTENT_TYPE_NOSNIFF = True
+SECURE_REFERRER_POLICY = "same-origin"
+X_FRAME_OPTIONS = "DENY"
+
+# Si hay un proxy inverso que termina el HTTPS, hay que confiar en su cabecera
+# (solo se activa explícitamente, para no aceptar cabeceras de cualquiera).
+if _bool(os.getenv("TRUST_PROXY_SSL_HEADER"), False):
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
 # --- Autenticacion -----------------------------------------------------------
 AUTH_USER_MODEL = "usuarios.Usuario"
 LOGIN_URL = "usuarios:login"

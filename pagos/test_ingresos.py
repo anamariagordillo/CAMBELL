@@ -4,6 +4,7 @@ from decimal import Decimal
 from unittest import mock
 
 from django.contrib.messages import get_messages
+from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -121,10 +122,32 @@ class IngresosFuncionesTests(IngresosBase):
 class IngresosVistaTests(IngresosBase):
     def setUp(self):
         super().setUp()
+        cache.clear()
         self.client.force_login(self.trabajador)
 
     def exportar(self, **parametros):
         return self.client.get(reverse("pagos:exportar_ingresos"), parametros)
+
+    @override_settings(MAX_FILAS_EXPORTACION=1)
+    def test_el_reporte_avisa_cuando_se_recorta(self):
+        ahora = timezone.now()
+        self.pago("100000", ahora, descripcion="Primero")
+        self.pago("27070", ahora + timedelta(minutes=1), descripcion="Segundo")
+
+        texto = self.exportar(formato="csv").content.decode("utf-8-sig")
+
+        self.assertIn("se muestran los 1 más recientes", texto)
+
+    @override_settings(EXPORTACIONES_POR_MINUTO=1)
+    def test_limite_de_exportaciones_por_minuto(self):
+        self.exportar(formato="csv")
+
+        respuesta = self.exportar(formato="csv")
+
+        self.assertRedirects(respuesta, reverse("pagos:ingresos"))
+        self.assertTrue(
+            any("muchos reportes seguidos" in m for m in mensajes(respuesta))
+        )
 
     def test_la_pantalla_muestra_el_total_y_solo_mis_pagos(self):
         ahora = timezone.now()

@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
+from django.conf import settings
 from django.utils import timezone
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill
@@ -551,7 +552,25 @@ def generar_excel(reporte):
         celda.font = Font(bold=True, color="FFFFFF")
         celda.fill = relleno_naranja
 
-    for i, solicitud in enumerate(reporte.solicitudes):
+    # Tope de filas para que una exportación con miles de solicitudes no agote
+    # la memoria del servidor. El resumen y los totales siguen siendo completos.
+    maximo = int(getattr(settings, "MAX_FILAS_EXPORTACION", 5000))
+    solicitudes = reporte.solicitudes[:maximo]
+    if len(reporte.solicitudes) > len(solicitudes):
+        fila_nota = 4 + len(solicitudes) + 1
+        detalle.merge_cells(
+            start_row=fila_nota, start_column=1,
+            end_row=fila_nota, end_column=len(anchos),
+        )
+        detalle.cell(
+            row=fila_nota, column=1,
+            value=(
+                f"Nota: hay {len(reporte.solicitudes)} solicitudes; se detallan "
+                f"las primeras {len(solicitudes)} por límite de seguridad."
+            ),
+        ).font = Font(size=10, italic=True, color="8A8A8A")
+
+    for i, solicitud in enumerate(solicitudes):
         fila_detalle = 5 + i
         valores = [
             solicitud.id,

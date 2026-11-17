@@ -3,6 +3,7 @@ import logging
 import mimetypes
 from datetime import date
 
+from django.conf import settings
 from django.contrib import messages
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -11,6 +12,7 @@ from django.views.decorators.http import require_POST
 
 from anuncios import servicios as servicios_anuncios
 from anuncios.models import Anuncio
+from config.limites import permitir
 from pagos import reembolsos as servicios_reembolso
 from pagos.models import Pago
 from pagos.servicios import ErrorPago
@@ -320,6 +322,16 @@ def estadisticas(request):
 @SOLO_ADMIN
 def exportar_estadisticas(request, formato):
     """Descarga el reporte en PDF (formato=pdf) o Excel (cualquier otro valor)."""
+    if not permitir(
+        f"exportacion:estadisticas:{request.user.pk}",
+        settings.EXPORTACIONES_POR_MINUTO,
+    ):
+        messages.error(
+            request,
+            "Descargaste muchos reportes seguidos. Espera un minuto e inténtalo de nuevo.",
+        )
+        return redirect("panel_admin:estadisticas")
+
     try:
         reporte, _, hoy = _armar_reporte_estadisticas(request)
     except ErrorAdmin as error:

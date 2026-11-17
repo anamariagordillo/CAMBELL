@@ -9,6 +9,7 @@ from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render, resolve_url
 from django.urls import reverse
+from django.utils.http import content_disposition_header
 from django.views.decorators.http import require_POST
 from django.views.generic import TemplateView
 
@@ -271,7 +272,9 @@ def descargar_archivo(request, archivo_id):
         contenido,
         content_type=mimetypes.guess_type(nombre)[0] or "application/octet-stream",
     )
-    respuesta["Content-Disposition"] = f'inline; filename="{nombre}"'
+    # `attachment` evita que un archivo con HTML/SVG se abra dentro del sitio, y
+    # el helper de Django escapa comillas, saltos de línea y acentos del nombre.
+    respuesta["Content-Disposition"] = content_disposition_header(True, nombre)
     respuesta["Cache-Control"] = "private, no-store"
     respuesta["X-Content-Type-Options"] = "nosniff"
     return respuesta

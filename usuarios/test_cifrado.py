@@ -129,6 +129,27 @@ class DescargaArchivoTests(TestCase):
         self.assertEqual(respuesta.content, CONTENIDO)
         self.assertEqual(respuesta["Cache-Control"], "private, no-store")
 
+    def test_la_descarga_es_un_adjunto(self):
+        """Un archivo subido no debe abrirse dentro del sitio (evita XSS con SVG/HTML)."""
+        self.client.force_login(self.trabajador)
+        respuesta = self.client.get(reverse("usuarios:archivo", args=[self.archivo.id]))
+        self.assertTrue(respuesta["Content-Disposition"].startswith("attachment;"))
+
+    def test_un_nombre_con_comillas_o_saltos_no_rompe_la_cabecera(self):
+        self.archivo.nombre_original = 'mal"nombre\r\nX-Inyectado: si.png'
+        self.archivo.save(update_fields=["nombre_original"])
+
+        self.client.force_login(self.trabajador)
+        respuesta = self.client.get(reverse("usuarios:archivo", args=[self.archivo.id]))
+
+        self.assertEqual(respuesta.status_code, 200)
+        cabecera = respuesta["Content-Disposition"]
+        self.assertNotIn("\n", cabecera)
+        self.assertNotIn("\r", cabecera)
+        self.assertNotIn('"', cabecera)
+        # El texto raro queda codificado, no como parte literal de la cabecera.
+        self.assertNotIn("X-Inyectado:", cabecera)
+
     def test_otro_usuario_no_puede_verlo(self):
         otro = crear_usuario("otro@example.com", Rol.CLIENTE)
         self.client.force_login(otro)

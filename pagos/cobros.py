@@ -40,7 +40,9 @@ def calcular_comision(monto):
 def pagar(solicitud_id, metodo_id, cliente):
     """El cliente paga una solicitud COMPLETADA. Si algo no cumple, lanza ErrorPago."""
     try:
-        solicitud = Solicitud.objects.select_related("cliente", "trabajador").get(pk=solicitud_id)
+        # El bloqueo evita que dos pagos simultáneos de la misma solicitud
+        # avancen a la vez (en SQLite la base ya serializa las escrituras).
+        solicitud = Solicitud.objects.select_for_update().get(pk=solicitud_id)
     except Solicitud.DoesNotExist:
         raise ErrorPago("Solicitud no encontrada")
 
@@ -112,15 +114,26 @@ def transferir_netos():
     transferidos = 0
     fallidos = 0
     for pago in pagos:
+        ahora = timezone.now()
         if pago.neto_trabajador is None or pago.neto_trabajador <= 0:
-            pago.estado_transferencia = Pago.EstadoTransferencia.FALLIDO
-            pago.save(update_fields=["estado_transferencia"])
-            fallidos += 1
+            # Solo cambia si sigue pendiente: si otra ejecución ya lo tomó,
+            # esta no lo vuelve a contar.
+            afectadas = Pago.objects.filter(
+                pk=pago.pk,
+                estado=Pago.Estado.COMPLETADO,
+                estado_transferencia=Pago.EstadoTransferencia.PENDIENTE,
+            ).update(estado_transferencia=Pago.EstadoTransferencia.FALLIDO)
+            fallidos += afectadas
             continue
 
-        pago.estado_transferencia = Pago.EstadoTransferencia.TRANSFERIDO
-        pago.fecha_transferencia = timezone.now()
-        pago.save(update_fields=["estado_transferencia", "fecha_transferencia"])
-        transferidos += 1
+        afectadas = Pago.objects.filter(
+            pk=pago.pk,
+            estado=Pago.Estado.COMPLETADO,
+            estado_transferencia=Pago.EstadoTransferencia.PENDIENTE,
+        ).update(
+            estado_transferencia=Pago.EstadoTransferencia.TRANSFERIDO,
+            fecha_transferencia=ahora,
+        )
+        transferidos += afectadas
 
     return {"revisados": transferidos + fallidos, "transferidos": transferidos, "fallidos": fallidos}

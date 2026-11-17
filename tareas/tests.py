@@ -283,6 +283,23 @@ class SuscripcionesTests(TestCase):
 
         self.assertEqual(renovar_suscripciones()["vencidas"], 0)
 
+    def test_una_segunda_ejecucion_no_renueva_otra_vez(self):
+        suscripcion = Suscripcion.objects.create(
+            trabajador=self.trabajador,
+            activa=True,
+            renovacion_automatica=True,
+            fecha_vencimiento=timezone.now() - timedelta(days=1),
+        )
+        renovar_suscripciones()
+        suscripcion.refresh_from_db()
+        vencimiento = suscripcion.fecha_vencimiento
+
+        resultado = renovar_suscripciones()
+
+        suscripcion.refresh_from_db()
+        self.assertEqual(resultado["vencidas"], 0)
+        self.assertEqual(suscripcion.fecha_vencimiento, vencimiento)
+
     def test_avisa_las_que_vencen_pronto(self):
         proxima = Suscripcion.objects.create(
             trabajador=self.trabajador,
@@ -360,6 +377,28 @@ class TransferenciasTests(TestCase):
         pago.refresh_from_db()
         self.assertEqual(resultado["revisados"], 0)
         self.assertEqual(pago.estado_transferencia, Pago.EstadoTransferencia.PENDIENTE)
+
+    def test_una_segunda_ejecucion_no_vuelve_a_transferir(self):
+        cliente = crear_usuario("cliente@example.com")
+        trabajador = crear_trabajador("trabajador@example.com")
+        pago = Pago.objects.create(
+            solicitud=crear_solicitud(cliente, trabajador),
+            cliente=cliente,
+            trabajador=trabajador,
+            monto_total=Decimal("100000"),
+            comision=Decimal("3000"),
+            neto_trabajador=Decimal("97000"),
+            estado=Pago.Estado.COMPLETADO,
+        )
+        transferir_pagos_netos()
+        pago.refresh_from_db()
+        fecha = pago.fecha_transferencia
+
+        resultado = transferir_pagos_netos()
+
+        pago.refresh_from_db()
+        self.assertEqual(resultado["revisados"], 0)
+        self.assertEqual(pago.fecha_transferencia, fecha)
 
 
 @override_settings(MEDIA_ROOT=MEDIA_TEMPORAL)

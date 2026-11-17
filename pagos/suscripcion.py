@@ -9,10 +9,11 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.conf import settings
+from django.db import transaction
 from django.utils import timezone
 
 from mensajeria.servicios import crear_notificacion
-from usuarios.models import Rol
+from usuarios.models import Rol, Usuario
 
 from .models import Suscripcion
 from .servicios import ErrorPago
@@ -60,9 +61,13 @@ def _sumar_un_mes(momento):
     return momento.replace(year=anio, month=mes, day=dia)
 
 
+@transaction.atomic
 def contratar(usuario):
     """Cobra el primer mes y activa (o renueva) el plan premium."""
     _exigir_trabajador(usuario)
+    # Se bloquea la fila del trabajador para que dos clics simultáneos no
+    # cobren y activen la suscripción dos veces.
+    Usuario.objects.select_for_update().filter(pk=usuario.pk).exists()
     if not pago_aprobado():
         raise ErrorPago(
             "Tu pago fue rechazado por la pasarela. Verifica tu método de pago e inténtalo de nuevo."
@@ -132,9 +137,21 @@ def renovar_vencidas():
             continue
 
         ahora = timezone.now()
-        suscripcion.fecha_inicio = ahora
-        suscripcion.fecha_vencimiento = _sumar_un_mes(ahora)
-        suscripcion.save(update_fields=["fecha_inicio", "fecha_vencimiento"])
+        # Solo se renueva si la fecha sigue siendo la misma que se leyó: así dos
+        # ejecuciones simultáneas del cron no cobran el mes dos veces.
+        afectadas = Suscripcion.objects.filter(
+            pk=suscripcion.pk,
+            activa=True,
+            renovacion_automatica=True,
+            fecha_vencimiento=suscripcion.fecha_vencimiento,
+        ).update(
+            fecha_inicio=ahora,
+            fecha_vencimiento=_sumar_un_mes(ahora),
+        )
+        if not afectadas:
+            continue
+
+        suscripcion.refresh_from_db()
         crear_notificacion(
             suscripcion.trabajador, "SUSCRIPCION",
             f"Tu suscripción premium se renovó automáticamente "

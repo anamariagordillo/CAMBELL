@@ -7,6 +7,8 @@ Se guarda con `joblib` para no entrenar en cada petición.
 Si el archivo del modelo no existe, `clasificar` usa reglas por palabras clave.
 Así el proyecto funciona recién instalado, sin ejecutar ningún comando.
 """
+import hashlib
+import hmac
 import logging
 import re
 from pathlib import Path
@@ -70,6 +72,38 @@ def ruta_modelo():
     return Path(settings.RECOMENDACION_RUTA_MODELO)
 
 
+def _ruta_firma(ruta):
+    return ruta.with_name(ruta.name + ".sha256")
+
+
+def _firmar(contenido):
+    """Firma el archivo con una clave secreta para detectar manipulaciones.
+
+    `joblib.load` usa pickle: si alguien puede reemplazar el archivo del modelo,
+    podría ejecutar código. La firma HMAC impide cargar un archivo alterado.
+    """
+    clave = str(settings.CLAVE_CIFRADO).encode("utf-8")
+    return hmac.new(clave, contenido, hashlib.sha256).hexdigest()
+
+
+def _cargar_modelo(ruta):
+    """Carga el modelo solo si su firma coincide; si no, devuelve None."""
+    try:
+        contenido = ruta.read_bytes()
+        firma_guardada = _ruta_firma(ruta).read_text(encoding="utf-8").strip()
+    except OSError:
+        logger.warning("El modelo %s no tiene firma; no se carga por seguridad", ruta)
+        return None
+
+    if not hmac.compare_digest(firma_guardada, _firmar(contenido)):
+        logger.warning("La firma del modelo %s no coincide; se ignora", ruta)
+        return None
+
+    import io
+
+    return joblib.load(io.BytesIO(contenido))
+
+
 # ------------------------------------------------------------------ Entrenamiento
 def ejemplos_de_base_de_datos():
     """Solicitudes reales que ya tienen descripción y urgencia."""
@@ -116,6 +150,8 @@ def entrenar(usar_base_de_datos=True):
         },
         ruta,
     )
+    # Se guarda la firma junto al modelo para poder verificar antes de cargarlo.
+    _ruta_firma(ruta).write_text(_firmar(ruta.read_bytes()), encoding="utf-8")
 
     # Se invalida la copia en memoria para que la próxima clasificación lea el archivo nuevo.
     _CACHE["ruta"] = None
@@ -139,7 +175,9 @@ def _modelo_en_memoria():
         return None
 
     try:
-        datos = joblib.load(ruta)
+        datos = _cargar_modelo(ruta)
+        if datos is None:
+            return None
         _CACHE["modelo"] = datos["modelo"]
         _CACHE["ruta"] = str(ruta)
         return _CACHE["modelo"]

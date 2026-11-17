@@ -155,6 +155,36 @@ class ClasificadorTests(TestCase):
         call_command("entrenar_clasificador", "--sin-base-de-datos", verbosity=0)
         self.assertTrue(RUTA_MODELO.exists())
 
+    @override_settings(RECOMENDACION_RUTA_MODELO=RUTA_MODELO)
+    def test_un_modelo_manipulado_no_se_carga(self):
+        """El archivo del modelo usa pickle: si cambia sin actualizar la firma, se ignora."""
+        clasificador.entrenar(usar_base_de_datos=False)
+        clasificador._CACHE.update({"ruta": None, "modelo": None})
+
+        # Se reemplaza el contenido del modelo sin tocar su archivo de firma.
+        RUTA_MODELO.write_bytes(b"contenido alterado")
+        clasificador._CACHE.update({"ruta": None, "modelo": None})
+
+        urgencia, confianza = clasificador.clasificar("Emergencia, hay una fuga")
+
+        # Sin modelo confiable se responde con las reglas por palabras.
+        self.assertEqual(urgencia, Urgencia.ALTA)
+        self.assertEqual(confianza, 60.0)
+
+    @override_settings(RECOMENDACION_RUTA_MODELO=RUTA_MODELO)
+    def test_un_modelo_sin_firma_no_se_carga(self):
+        clasificador.entrenar(usar_base_de_datos=False)
+        clasificador._CACHE.update({"ruta": None, "modelo": None})
+
+        # Un modelo viejo (sin `.sha256`) ya no se considera confiable.
+        Path(str(RUTA_MODELO) + ".sha256").unlink()
+        clasificador._CACHE.update({"ruta": None, "modelo": None})
+
+        urgencia, confianza = clasificador.clasificar("Quiero una cotización")
+
+        self.assertEqual(urgencia, Urgencia.BAJA)
+        self.assertEqual(confianza, 60.0)
+
 
 class PuntajeTests(BaseRecomendacionTests):
     def test_especialidad_aporta_el_mayor_peso(self):

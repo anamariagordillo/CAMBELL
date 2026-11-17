@@ -24,7 +24,7 @@ def _ruta(valor):
 
 
 # --- Seguridad ---------------------------------------------------------------
-DEBUG = _bool(os.getenv("DEBUG"), True)
+DEBUG = _bool(os.getenv("DEBUG"), False)
 SECRET_KEY = os.getenv("SECRET_KEY", "")
 if not SECRET_KEY:
     if DEBUG:

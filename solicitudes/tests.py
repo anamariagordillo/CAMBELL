@@ -107,6 +107,22 @@ class SolicitudesServicioTests(TestCase):
         with self.assertRaisesMessage(ErrorSolicitud, "entre 1 y 5"):
             servicios.calificar(s.id, 6, "", self.cliente)
 
+    def test_finalizar_con_evidencia_exige_estado_aceptada(self):
+        s = self.nueva()
+        with self.assertRaisesMessage(ErrorSolicitud, "ya no está en curso"):
+            servicios.finalizar_con_evidencia(s.id, "evidencias/foto.png")
+
+        s.refresh_from_db()
+        self.assertEqual(s.estado, EstadoSolicitud.PENDIENTE)
+
+    def test_no_se_libera_un_trabajo_completado(self):
+        s = self.nueva()
+        servicios.aceptar(s.id, self.trabajador)
+        servicios.finalizar_con_evidencia(s.id, "evidencias/foto.png")
+
+        with self.assertRaisesMessage(ErrorSolicitud, "que esté en curso"):
+            servicios.liberar(s.id, self.trabajador)
+
 
 class NuevaSolicitudVistaTests(TestCase):
     def setUp(self):

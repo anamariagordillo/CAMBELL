@@ -91,14 +91,17 @@ def aceptar(solicitud_id, trabajador):
 def rechazar(solicitud_id, motivo, trabajador):
     """El trabajador descarta una solicitud pendiente; vuelve a quedar disponible."""
     _exigir_trabajador_aprobado(trabajador, "rechazar")
-    solicitud = _buscar(solicitud_id)
-    if solicitud.estado != EstadoSolicitud.PENDIENTE:
+    # Actualización condicional: si otra persona la aceptó mientras tanto, no se pisa.
+    afectadas = Solicitud.objects.filter(
+        pk=solicitud_id, estado=EstadoSolicitud.PENDIENTE
+    ).update(motivo_rechazo=motivo or "", estado=EstadoSolicitud.PENDIENTE, trabajador=None)
+
+    if afectadas == 0:
+        if not Solicitud.objects.filter(pk=solicitud_id).exists():
+            raise ErrorSolicitud("Solicitud no encontrada")
         raise ErrorSolicitud("Esta solicitud ya no está disponible.")
 
-    solicitud.motivo_rechazo = motivo or ""
-    solicitud.estado = EstadoSolicitud.PENDIENTE
-    solicitud.trabajador = None
-    solicitud.save()
+    solicitud = _buscar(solicitud_id)
     notificador.notificar(EventoSolicitud(TipoEvento.REASIGNADA, solicitud))
     return solicitud
 
@@ -107,12 +110,17 @@ def cancelar(solicitud_id, cliente):
     solicitud = _buscar(solicitud_id)
     if solicitud.cliente_id != cliente.id:
         raise ErrorSolicitud("Solo el cliente que creó la solicitud puede cancelarla.")
-    if solicitud.estado != EstadoSolicitud.PENDIENTE:
+
+    # Solo cambia si sigue PENDIENTE: si un trabajador la aceptó a la vez,
+    # la cancelación no le gana la carrera.
+    afectadas = Solicitud.objects.filter(
+        pk=solicitud_id, estado=EstadoSolicitud.PENDIENTE
+    ).update(estado=EstadoSolicitud.CANCELADA)
+
+    if afectadas == 0:
         raise ErrorSolicitud("Solo puedes cancelar solicitudes que aún no han sido aceptadas.")
 
-    solicitud.estado = EstadoSolicitud.CANCELADA
-    solicitud.save()
-    return solicitud
+    return _buscar(solicitud_id)
 
 
 def liberar(solicitud_id, trabajador):
@@ -120,12 +128,17 @@ def liberar(solicitud_id, trabajador):
     solicitud = _buscar(solicitud_id)
     if solicitud.trabajador_id != trabajador.id:
         raise ErrorSolicitud("Solo el trabajador asignado puede liberar este trabajo.")
-    if solicitud.estado != EstadoSolicitud.ACEPTADA:
+
+    afectadas = Solicitud.objects.filter(
+        pk=solicitud_id,
+        estado=EstadoSolicitud.ACEPTADA,
+        trabajador=trabajador,
+    ).update(estado=EstadoSolicitud.PENDIENTE, trabajador=None)
+
+    if afectadas == 0:
         raise ErrorSolicitud("Solo puedes liberar un trabajo que esté en curso.")
 
-    solicitud.estado = EstadoSolicitud.PENDIENTE
-    solicitud.trabajador = None
-    solicitud.save()
+    solicitud = _buscar(solicitud_id)
     notificador.notificar(EventoSolicitud(TipoEvento.REASIGNADA, solicitud))
     return solicitud
 
@@ -137,9 +150,18 @@ def validar_codigo(solicitud_id, codigo):
     )
 
 
+@transaction.atomic
 def finalizar_con_evidencia(solicitud_id, evidencia):
     """Marca el trabajo como COMPLETADA y guarda la foto de evidencia."""
-    solicitud = _buscar(solicitud_id)
+    try:
+        # Se bloquea y se vuelve a comprobar el estado: si otro proceso la liberó
+        # o la canceló mientras se subía la foto, no se completa por error.
+        solicitud = Solicitud.objects.select_for_update().get(pk=solicitud_id)
+    except Solicitud.DoesNotExist:
+        raise ErrorSolicitud("Solicitud no encontrada")
+    if solicitud.estado != EstadoSolicitud.ACEPTADA:
+        raise ErrorSolicitud("Este trabajo ya no está en curso.")
+
     solicitud.evidencia = evidencia
     solicitud.estado = EstadoSolicitud.COMPLETADA
     solicitud.fecha_finalizacion = timezone.now()

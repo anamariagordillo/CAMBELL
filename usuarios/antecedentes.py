@@ -48,7 +48,8 @@ def consultar_api(numero_documento, nombre):
         method="POST",
     )
     limite = max(1, int(settings.ANTECEDENTES_TIEMPO_LIMITE_MS) / 1000)
-    with urllib.request.urlopen(peticion, timeout=limite) as respuesta:
+    # La URL ya se validó arriba: validar_url_externa solo acepta http/https.
+    with urllib.request.urlopen(peticion, timeout=limite) as respuesta:  # nosec B310
         texto = respuesta.read().decode("utf-8", errors="replace").strip()
 
     if not texto:

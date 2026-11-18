@@ -74,7 +74,8 @@ class VerificacionFacePlusPlus(EstrategiaVerificacion):
             headers={"Content-Type": tipo_contenido},
             method="POST",
         )
-        with urllib.request.urlopen(solicitud, timeout=20) as respuesta:
+        # La URL ya se validó arriba: validar_url_externa solo acepta http/https.
+        with urllib.request.urlopen(solicitud, timeout=20) as respuesta:  # nosec B310
             return json.loads(respuesta.read().decode("utf-8"))
 
 

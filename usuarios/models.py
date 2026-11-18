@@ -6,6 +6,9 @@ from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, Permis
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
 from django.db import models
+from django.db.models import Q
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 from django.utils import timezone
 
 from .validadores import validar_extension
@@ -441,3 +444,40 @@ class TokenRecuperacion(models.Model):
 
     class Meta:
         db_table = "tokens_recuperacion"
+
+
+# --------------------------------------------------------- Limpieza de archivos
+# Al borrar un registro desde el admin o con `.delete()`, Django elimina la fila
+# pero deja el archivo físico en disco. Estos receptores lo borran, salvo que el
+# mismo archivo siga referenciado por el perfil del usuario u otro registro.
+def _ruta_sigue_en_uso(nombre):
+    return (
+        Usuario.objects.filter(
+            Q(documento=nombre)
+            | Q(selfie=nombre)
+            | Q(foto_perfil=nombre)
+            | Q(documento_legal=nombre)
+        ).exists()
+        or Archivo.objects.filter(archivo=nombre).exists()
+        or DocumentoVersion.objects.filter(archivo=nombre).exists()
+    )
+
+
+def _borrar_archivo_si_es_huerfano(campo):
+    if not campo or not campo.name or _ruta_sigue_en_uso(campo.name):
+        return
+    try:
+        campo.delete(save=False)
+    except OSError:
+        # Si el archivo ya no existe, el registro igual se borra.
+        pass
+
+
+@receiver(post_delete, sender=Archivo)
+def _limpiar_archivo_borrado(sender, instance, **kwargs):
+    _borrar_archivo_si_es_huerfano(instance.archivo)
+
+
+@receiver(post_delete, sender=DocumentoVersion)
+def _limpiar_version_borrada(sender, instance, **kwargs):
+    _borrar_archivo_si_es_huerfano(instance.archivo)

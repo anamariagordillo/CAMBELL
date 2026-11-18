@@ -15,6 +15,8 @@ import urllib.request
 from django.conf import settings
 from django.utils import timezone
 
+from config.urls_externas import validar_url_externa
+
 logger = logging.getLogger(__name__)
 
 LARGO_MAXIMO = 2000  # límite del campo Usuario.antecedentes
@@ -32,6 +34,8 @@ def consultar_api(numero_documento, nombre):
     url = (settings.ANTECEDENTES_API_URL or "").strip()
     if not url:
         raise RuntimeError("API de antecedentes no configurada")
+    # Solo http/https: evita que una configuración errónea abra archivos locales.
+    url = validar_url_externa(url, "la API de antecedentes")
 
     cuerpo = urllib.parse.urlencode({
         "documento": numero_documento or "",

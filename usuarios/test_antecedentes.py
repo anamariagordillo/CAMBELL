@@ -36,6 +36,13 @@ def imagen(nombre="foto.png"):
 
 
 class ConsultaAntecedentesTests(TestCase):
+    @override_settings(ANTECEDENTES_API_URL="file:///etc/passwd")
+    def test_rechaza_esquemas_que_no_sean_http(self):
+        with mock.patch("urllib.request.urlopen") as abrir:
+            with self.assertRaises(ValueError):
+                consultar_api("1234567890", "Prueba Cambell")
+        abrir.assert_not_called()
+
     def test_sin_url_no_llama_a_internet(self):
         trabajador = crear_trabajador()
         with override_settings(ANTECEDENTES_API_URL=""):

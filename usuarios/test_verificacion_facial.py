@@ -67,6 +67,19 @@ class EstrategiaFija(EstrategiaVerificacion):
         return self.valor
 
 
+class SeguridadDeUrlTests(TestCase):
+    def test_no_abre_una_url_con_esquema_peligroso(self):
+        estrategia = VerificacionFacePlusPlus("clave", "secreto", "file:///etc/passwd")
+        with mock.patch(
+            "usuarios.estrategias_verificacion._cuerpo_multipart",
+            return_value=(b"", "multipart/form-data"),
+        ), mock.patch("urllib.request.urlopen") as abrir:
+            resultado = estrategia.verificar("documento.jpg", "selfie.jpg")
+
+        self.assertEqual(resultado, -1.0)
+        abrir.assert_not_called()
+
+
 class SeleccionDeEstrategiaTests(TestCase):
     @override_settings(FACEPP_API_KEY="", FACEPP_API_SECRET="")
     def test_sin_credenciales_se_usa_la_manual(self):

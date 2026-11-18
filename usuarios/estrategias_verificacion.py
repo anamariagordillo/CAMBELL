@@ -18,6 +18,8 @@ from abc import ABC, abstractmethod
 
 from django.conf import settings
 
+from config.urls_externas import validar_url_externa
+
 
 class EstrategiaVerificacion(ABC):
     """Interfaz común: recibe dos rutas de imagen y devuelve un porcentaje."""
@@ -65,8 +67,9 @@ class VerificacionFacePlusPlus(EstrategiaVerificacion):
         archivos = {"image_file1": ruta_documento, "image_file2": ruta_selfie}
         cuerpo, tipo_contenido = _cuerpo_multipart(campos, archivos)
 
+        url = validar_url_externa(self.url, "la API de verificación facial")
         solicitud = urllib.request.Request(
-            self.url,
+            url,
             data=cuerpo,
             headers={"Content-Type": tipo_contenido},
             method="POST",

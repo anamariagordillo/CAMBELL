@@ -4,7 +4,7 @@ El cobro es simulado: no hay pasarela real. Por defecto siempre se aprueba; si s
 quiere probar el camino del rechazo, se baja PROBABILIDAD_PAGO_APROBADO en settings.
 """
 import calendar
-import random
+import secrets
 from datetime import timedelta
 from decimal import Decimal
 
@@ -28,8 +28,12 @@ def probabilidad_aprobacion():
 
 
 def pago_aprobado():
-    """Simula la respuesta de la pasarela (siempre aprueba con la configuración por defecto)."""
-    return random.random() < probabilidad_aprobacion()
+    """Simula la respuesta de la pasarela (siempre aprueba con la configuración por defecto).
+
+    Se usa `secrets` en vez de `random`: aunque hoy es una simulación, una
+    decisión de pago no debe depender del generador predecible de Python.
+    """
+    return secrets.randbelow(10000) < int(probabilidad_aprobacion() * 10000)
 
 
 def de_usuario(usuario):

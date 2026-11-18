@@ -2,20 +2,29 @@
 
 {% block titulo %}Mis métodos de pago - Cambell{% endblock %}
 
+{% block extra_head %}
+    <meta name="robots" content="noindex">
+{% endblock %}
+
 {% block contenido %}
-    <section class="p4060 maxw760 mxa">
+    <section class="p4060 maxw900 mxa">
         <h2>Mis métodos de pago</h2>
 
         {% include "_mensajes.html" %}
 
         {% for m in metodos %}
             <div class="sup br8 p1620 mb10">
-                <div class="dflex afs jcsb">
+                <div class="dflex afs jcsb gap10">
                     <div>
                         <p class="fw600 m0">{{ m.titular }}</p>
-                        <p class="txt-s m4t0">{{ m.get_tipo_display }} · {{ m.numero_enmascarado }}</p>
+                        <p class="txt-s m4t0">
+                            {{ m.get_tipo_display }} · {{ m.numero_enmascarado }}
+                            {% if m.marca %} · {{ m.get_marca_display }}{% endif %}
+                        </p>
                         {% if m.tipo == 'TARJETA' and m.mes_vencimiento and m.anio_vencimiento %}
-                            <p class="txt-s fs12 m2t0">{{ m.mes_vencimiento }}/{{ m.anio_vencimiento }}</p>
+                            <p class="txt-s fs12 m2t0">
+                                Vence {{ m.mes_vencimiento|stringformat:"02d" }}/{{ m.anio_vencimiento|stringformat:"02d" }}
+                            </p>
                         {% endif %}
                     </div>
                     <span class="txt-ok fs12">Registrado</span>
@@ -23,23 +32,23 @@
 
                 <details class="sep pt10 mt10">
                     <summary class="txt-nar fs14 curp">Editar</summary>
-                    <form method="post" action="{% url 'pagos:editar_metodo' m.id %}" class="mt10">
+                    <form method="post" action="{% url 'pagos:editar_metodo' m.id %}" class="mt10" novalidate>
                         {% csrf_token %}
-                        <label>Titular</label>
-                        <input type="text" name="titular" value="{{ m.titular }}" required maxlength="100" class="campo txt-p mb8 w100"/>
+                        {% for e in m.form_edicion.non_field_errors %}
+                            <small class="error-campo">{{ e }}</small>
+                        {% endfor %}
+
+                        <label for="{{ m.form_edicion.titular.id_for_label }}">Titular</label>
+                        {{ m.form_edicion.titular }}
+                        {% for e in m.form_edicion.titular.errors %}<small class="error-campo">{{ e }}</small>{% endfor %}
+
                         {% if m.tipo == 'TARJETA' %}
-                            <div class="dflex gap8 mb8">
-                                <div class="flex1">
-                                    <label>Mes</label>
-                                    <input type="number" name="mes_vencimiento" min="1" max="12" value="{{ m.mes_vencimiento|default_if_none:'' }}" required class="campo txt-p w100"/>
-                                </div>
-                                <div class="flex1">
-                                    <label>Año</label>
-                                    <input type="number" name="anio_vencimiento" min="{{ anio_minimo }}" max="2099" value="{{ m.anio_vencimiento|default_if_none:'' }}" required class="campo txt-p w100"/>
-                                </div>
-                            </div>
+                            <label for="{{ m.form_edicion.vencimiento.id_for_label }}">Vencimiento (MM/AA)</label>
+                            {{ m.form_edicion.vencimiento }}
+                            {% for e in m.form_edicion.vencimiento.errors %}<small class="error-campo">{{ e }}</small>{% endfor %}
                         {% endif %}
-                        <button type="submit" class="btn-hero-principal dib wauto">Guardar cambios</button>
+
+                        <button type="submit" class="btn-hero-principal dib wauto mt10">Guardar cambios</button>
                     </form>
                 </details>
 
@@ -53,38 +62,127 @@
             <p class="txt-s">Aún no tienes métodos de pago registrados.</p>
         {% endfor %}
 
-        <div class="sup br8 p20 mt20">
+        <div class="pago-panel sup br16 p24 mt20">
             <h3>Agregar método de pago</h3>
-            <form method="post" action="{% url 'pagos:metodos' %}" id="formAgregar" autocomplete="off">
+            <p class="txt-s fs13 mt6 mb18">
+                Solo guardamos la marca, los últimos 4 dígitos y el vencimiento.
+                El número completo y el CVV nunca se almacenan.
+            </p>
+
+            {% for e in form.non_field_errors %}
+                <p class="banner-error">{{ e }}</p>
+            {% endfor %}
+
+            <form method="post" action="{% url 'pagos:metodos' %}" id="formPago" autocomplete="off" novalidate>
                 {% csrf_token %}
-                <label>Tipo</label>
-                <select name="tipo" required id="selectTipo" class="campo txt-p p10 mb10 w100">
-                    {% for valor, etiqueta in tipos %}
-                        <option value="{{ valor }}">{{ etiqueta }}</option>
-                    {% endfor %}
-                </select>
 
-                <label>Titular</label>
-                <input type="text" name="titular" required maxlength="100" placeholder="Nombre del titular" class="campo txt-p p10 mb10 w100"/>
+                <label for="tipoMetodo">Tipo de método de pago</label>
+                {{ form.tipo }}
+                {% for e in form.tipo.errors %}<small class="error-campo">{{ e }}</small>{% endfor %}
 
-                <label>Número (solo se guardan los últimos 4 dígitos)</label>
-                <input type="text" name="numero" required placeholder="#### #### #### ####" maxlength="19" inputmode="numeric" autocomplete="off" class="campo txt-p p10 mb10 w100"/>
-
-                <div id="camposVencimiento" class="dnon">
-                    <div class="dflex gap8 mb10">
-                        <div class="flex1">
-                            <label>Mes de vencimiento</label>
-                            <input type="number" name="mes_vencimiento" min="1" max="12" placeholder="MM" class="campo txt-p p10 w100"/>
-                        </div>
-                        <div class="flex1">
-                            <label>Año de vencimiento</label>
-                            <input type="number" name="anio_vencimiento" min="{{ anio_minimo }}" max="2099" placeholder="YYYY" class="campo txt-p p10 w100"/>
+                <div class="pago-grid" id="pagoGrid">
+                    <div class="tarjeta-escena solo-tarjeta" id="tarjetaEscena" aria-hidden="true">
+                        <div class="tarjeta3d marca-otra" id="tarjeta3d">
+                            <div class="tarjeta3d-cara tarjeta3d-frente">
+                                <div class="tarjeta3d-fila">
+                                    <span class="tarjeta3d-chip"></span>
+                                    <span class="tarjeta3d-marca" id="marcaTexto">TARJETA</span>
+                                </div>
+                                <p class="tarjeta3d-numero" id="tarjetaNumero">•••• •••• •••• ••••</p>
+                                <div class="tarjeta3d-fila tarjeta3d-pie">
+                                    <div>
+                                        <span class="tarjeta3d-etiqueta">Titular</span>
+                                        <p class="tarjeta3d-valor" id="tarjetaTitular">NOMBRE DEL TITULAR</p>
+                                    </div>
+                                    <div class="tarjeta3d-vencimiento">
+                                        <span class="tarjeta3d-etiqueta">Vence</span>
+                                        <p class="tarjeta3d-valor" id="tarjetaVencimiento">MM/AA</p>
+                                    </div>
+                                </div>
+                                <span class="tarjeta3d-check" id="tarjetaCheck">✓</span>
+                            </div>
+                            <div class="tarjeta3d-cara tarjeta3d-reverso">
+                                <span class="tarjeta3d-banda"></span>
+                                <div class="tarjeta3d-firma">
+                                    <span class="tarjeta3d-etiqueta">CVV</span>
+                                    <span class="tarjeta3d-cvv" id="tarjetaCvv">•••</span>
+                                </div>
+                                <p class="tarjeta3d-leyenda">Cambell · pago simulado</p>
+                            </div>
                         </div>
                     </div>
-                    <small class="dblk txt-s mb10">Si la tarjeta está vencida no podrás usarla para pagar.</small>
+
+                    <div class="pago-campos">
+                        <div class="pago-campo" data-campo="titular">
+                            <label for="titularTarjeta">Titular</label>
+                            <div class="pago-input-envoltura">
+                                <input type="text" id="titularTarjeta" name="titular" maxlength="26"
+                                       autocomplete="cc-name" autocapitalize="characters" spellcheck="false"
+                                       placeholder="COMO APARECE EN LA TARJETA"
+                                       value="{{ form.titular.value|default_if_none:'' }}"
+                                       aria-describedby="ayudaTitular errorTitularCliente"/>
+                                <span class="pago-check" aria-hidden="true">✓</span>
+                            </div>
+                            <small class="pago-ayuda" id="ayudaTitular">Solo letras, tildes, ñ y espacios (máx. 26).</small>
+                            <small class="error-campo pago-error-cliente" id="errorTitularCliente" aria-live="polite"></small>
+                            {% for e in form.titular.errors %}<small class="error-campo">{{ e }}</small>{% endfor %}
+                        </div>
+
+                        <div class="pago-campo" data-campo="numero">
+                            <label for="numeroTarjeta" id="etiquetaNumero">Número de la tarjeta</label>
+                            <div class="pago-input-envoltura">
+                                <input type="text" id="numeroTarjeta" name="numero" maxlength="19"
+                                       inputmode="numeric" autocomplete="cc-number" spellcheck="false"
+                                       placeholder="0000 0000 0000 0000"
+                                       aria-describedby="ayudaNumero errorNumeroCliente"/>
+                                <span class="pago-check" aria-hidden="true">✓</span>
+                            </div>
+                            <small class="pago-ayuda" id="ayudaNumero">Visa/Mastercard 16 dígitos; American Express 15.</small>
+                            <small class="error-campo pago-error-cliente" id="errorNumeroCliente" aria-live="polite"></small>
+                            {% for e in form.numero.errors %}<small class="error-campo">{{ e }}</small>{% endfor %}
+                        </div>
+
+                        <div class="pago-fila solo-tarjeta">
+                            <div class="pago-campo" data-campo="vencimiento">
+                                <label for="vencimientoTarjeta">Vencimiento</label>
+                                <div class="pago-input-envoltura">
+                                    <input type="text" id="vencimientoTarjeta" name="vencimiento" maxlength="5"
+                                           inputmode="numeric" autocomplete="cc-exp" spellcheck="false"
+                                           placeholder="MM/AA"
+                                           value="{{ form.vencimiento.value|default_if_none:'' }}"
+                                           aria-describedby="errorVencimientoCliente"/>
+                                    <span class="pago-check" aria-hidden="true">✓</span>
+                                </div>
+                                <small class="error-campo pago-error-cliente" id="errorVencimientoCliente" aria-live="polite"></small>
+                                {% for e in form.vencimiento.errors %}<small class="error-campo">{{ e }}</small>{% endfor %}
+                            </div>
+
+                            <div class="pago-campo" data-campo="cvv">
+                                <label for="cvvTarjeta">CVV</label>
+                                <div class="pago-input-envoltura">
+                                    <input type="password" id="cvvTarjeta" name="cvv" maxlength="4"
+                                           inputmode="numeric" autocomplete="cc-csc" spellcheck="false"
+                                           placeholder="123"
+                                           aria-describedby="ayudaCvv errorCvvCliente"/>
+                                    <span class="pago-check" aria-hidden="true">✓</span>
+                                </div>
+                                <button type="button" class="pago-ojo" id="mostrarCvv"
+                                        aria-label="Mostrar u ocultar el CVV" aria-pressed="false">Ver CVV</button>
+                                <small class="pago-ayuda" id="ayudaCvv">3 dígitos (4 en American Express).</small>
+                                <small class="error-campo pago-error-cliente" id="errorCvvCliente" aria-live="polite"></small>
+                                {% for e in form.cvv.errors %}<small class="error-campo">{{ e }}</small>{% endfor %}
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
-                <button type="submit" class="btn-hero-principal dib wauto">Guardar método de pago</button>
+                <p class="pago-aviso" id="pagoAviso">
+                    El CVV se usa solo para validar la tarjeta y no se guarda ni se registra.
+                </p>
+
+                <button type="submit" id="btnGuardarPago" class="btn-hero-principal dib wauto mt10" disabled>
+                    Guardar método de pago
+                </button>
             </form>
         </div>
     </section>
@@ -92,23 +190,363 @@
 
 {% block scripts %}
 <script>
-    var selectTipo = document.getElementById('selectTipo');
-    var camposVenc = document.getElementById('camposVencimiento');
+(function () {
+    'use strict';
 
-    // Solo las tarjetas tienen fecha de vencimiento.
-    function actualizarVencimiento() {
-        var esTarjeta = selectTipo.value === 'TARJETA';
-        camposVenc.style.display = esTarjeta ? 'block' : 'none';
-        camposVenc.querySelectorAll('input').forEach(function (i) {
-            if (esTarjeta) {
-                i.setAttribute('required', 'true');
-            } else {
-                i.removeAttribute('required');
-                i.value = '';
+    var form = document.getElementById('formPago');
+    if (!form) { return; }
+
+    var tipo = document.getElementById('tipoMetodo');
+    var titular = document.getElementById('titularTarjeta');
+    var numero = document.getElementById('numeroTarjeta');
+    var vencimiento = document.getElementById('vencimientoTarjeta');
+    var cvv = document.getElementById('cvvTarjeta');
+    var boton = document.getElementById('btnGuardarPago');
+    var tarjeta = document.getElementById('tarjeta3d');
+    var escena = document.getElementById('tarjetaEscena');
+    var grid = document.getElementById('pagoGrid');
+    var marcaTexto = document.getElementById('marcaTexto');
+    var tarjetaNumero = document.getElementById('tarjetaNumero');
+    var tarjetaTitular = document.getElementById('tarjetaTitular');
+    var tarjetaVenc = document.getElementById('tarjetaVencimiento');
+    var tarjetaCvv = document.getElementById('tarjetaCvv');
+    var tarjetaCheck = document.getElementById('tarjetaCheck');
+    var etiquetaNumero = document.getElementById('etiquetaNumero');
+    var ayudaNumero = document.getElementById('ayudaNumero');
+    var verCvv = document.getElementById('mostrarCvv');
+    var aviso = document.getElementById('pagoAviso');
+    var sinMovimiento = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    var marca = '';
+    var tocados = {};
+
+    function soloDigitos(valor) {
+        return (valor || '').replace(/\D/g, '');
+    }
+
+    function esTarjeta() {
+        return tipo.value === 'TARJETA';
+    }
+
+    function detectarMarca(digitos) {
+        if (/^4/.test(digitos)) { return 'VISA'; }
+        if (/^(5[1-5]|222[1-9]|22[3-9][0-9]|2[3-6][0-9]{2}|27[01][0-9]|2720)/.test(digitos)) {
+            return 'MASTERCARD';
+        }
+        if (/^3[47]/.test(digitos)) { return 'AMEX'; }
+        return digitos ? 'OTRA' : '';
+    }
+
+    function longitudMarca(m) {
+        if (m === 'AMEX') { return 15; }
+        if (m === 'VISA' || m === 'MASTERCARD') { return 16; }
+        return 19;
+    }
+
+    function agrupar(digitos, m) {
+        var grupos = m === 'AMEX' ? [4, 6, 5] : [4, 4, 4, 4];
+        var partes = [];
+        var i = 0;
+        for (var g = 0; g < grupos.length; g++) {
+            if (i >= digitos.length) { break; }
+            partes.push(digitos.slice(i, i + grupos[g]));
+            i += grupos[g];
+        }
+        if (i < digitos.length) { partes.push(digitos.slice(i)); }
+        return partes.join(' ');
+    }
+
+    function luhn(digitos) {
+        var suma = 0;
+        var alternar = false;
+        for (var i = digitos.length - 1; i >= 0; i--) {
+            var valor = parseInt(digitos.charAt(i), 10);
+            if (alternar) {
+                valor *= 2;
+                if (valor > 9) { valor -= 9; }
             }
+            suma += valor;
+            alternar = !alternar;
+        }
+        return digitos.length > 0 && suma % 10 === 0;
+    }
+
+    function vencimientoValido(valor) {
+        var m = /^(0[1-9]|1[0-2])\/(\d{2})$/.exec(valor || '');
+        if (!m) { return false; }
+        var mes = parseInt(m[1], 10);
+        var anio = 2000 + parseInt(m[2], 10);
+        var hoy = new Date();
+        return anio > hoy.getFullYear() || (anio === hoy.getFullYear() && mes >= hoy.getMonth() + 1);
+    }
+
+    function estadoNumero() {
+        var digitos = soloDigitos(numero.value);
+        if (!digitos) {
+            return { ok: false, mensaje: esTarjeta() ? 'Ingresa el número de la tarjeta.' : 'Ingresa el número o la referencia.' };
+        }
+        if (!esTarjeta()) {
+            return { ok: digitos.length >= 4 && digitos.length <= 20, mensaje: 'Ingresa entre 4 y 20 dígitos.' };
+        }
+        var m = detectarMarca(digitos);
+        var esperado = longitudMarca(m);
+        if (m === 'OTRA') {
+            if (digitos.length < 13 || digitos.length > 19) {
+                return { ok: false, mensaje: 'El número debe tener entre 13 y 19 dígitos.' };
+            }
+        } else if (digitos.length !== esperado) {
+            return { ok: false, mensaje: 'El número debe tener ' + esperado + ' dígitos.' };
+        }
+        if (!luhn(digitos)) {
+            return { ok: false, mensaje: 'El número de la tarjeta no es válido.' };
+        }
+        return { ok: true, mensaje: '' };
+    }
+
+    function estadoTitular() {
+        var valor = (titular.value || '').trim();
+        if (!valor) { return { ok: false, mensaje: 'Ingresa el nombre del titular.' }; }
+        if (esTarjeta() && !/^[A-Za-zÀ-ÿÑñ ]{2,26}$/.test(valor)) {
+            return { ok: false, mensaje: 'Solo letras, tildes, ñ y espacios (máx. 26).' };
+        }
+        if (!esTarjeta() && valor.length < 2) {
+            return { ok: false, mensaje: 'El nombre del titular es demasiado corto.' };
+        }
+        return { ok: true, mensaje: '' };
+    }
+
+    function estadoVencimiento() {
+        if (!esTarjeta()) { return { ok: true, mensaje: '' }; }
+        if (!vencimiento.value) { return { ok: false, mensaje: 'Ingresa el vencimiento (MM/AA).' }; }
+        if (!/^(0[1-9]|1[0-2])\/\d{2}$/.test(vencimiento.value)) {
+            return { ok: false, mensaje: 'Usa el formato MM/AA.' };
+        }
+        if (!vencimientoValido(vencimiento.value)) {
+            return { ok: false, mensaje: 'La tarjeta está vencida.' };
+        }
+        return { ok: true, mensaje: '' };
+    }
+
+    function estadoCvv() {
+        if (!esTarjeta()) { return { ok: true, mensaje: '' }; }
+        var esperado = marca === 'AMEX' ? 4 : 3;
+        var digitos = soloDigitos(cvv.value);
+        if (!digitos) { return { ok: false, mensaje: 'Ingresa el CVV.' }; }
+        if (digitos.length !== esperado) {
+            return { ok: false, mensaje: 'El CVV debe tener ' + esperado + ' dígitos.' };
+        }
+        return { ok: true, mensaje: '' };
+    }
+
+    function marcarCampo(campo, estado, mostrar) {
+        var envoltura = campo.closest('.pago-campo');
+        var error = envoltura.querySelector('.pago-error-cliente');
+        campo.classList.remove('valido', 'invalido');
+        envoltura.classList.remove('valido', 'invalido');
+        campo.removeAttribute('aria-invalid');
+        if (estado.ok) {
+            if (campo.value) {
+                campo.classList.add('valido');
+                envoltura.classList.add('valido');
+            }
+            if (error) { error.textContent = ''; }
+        } else if (mostrar) {
+            campo.classList.add('invalido');
+            envoltura.classList.add('invalido');
+            campo.setAttribute('aria-invalid', 'true');
+            if (error) { error.textContent = estado.mensaje; }
+        } else if (error) {
+            error.textContent = '';
+        }
+    }
+
+    function actualizarTarjeta() {
+        var digitos = soloDigitos(numero.value);
+        marca = detectarMarca(digitos);
+        tarjetaNumero.textContent = digitos ? agrupar(digitos, marca) : '•••• •••• •••• ••••';
+        tarjetaTitular.textContent = (titular.value || '').trim() || 'NOMBRE DEL TITULAR';
+        tarjetaVenc.textContent = vencimiento.value || 'MM/AA';
+        tarjetaCvv.textContent = marca === 'AMEX' ? '••••' : '•••';
+        marcaTexto.textContent = marca || 'TARJETA';
+        tarjeta.classList.remove('marca-visa', 'marca-mastercard', 'marca-amex', 'marca-otra');
+        tarjeta.classList.add(
+            marca === 'VISA' ? 'marca-visa' :
+            marca === 'MASTERCARD' ? 'marca-mastercard' :
+            marca === 'AMEX' ? 'marca-amex' : 'marca-otra'
+        );
+        var estado = estadoNumero();
+        var completo = esTarjeta() && estado.ok && estadoTitular().ok && estadoVencimiento().ok && estadoCvv().ok;
+        tarjeta.classList.toggle('completa', completo);
+        tarjetaCheck.setAttribute('aria-hidden', completo ? 'false' : 'true');
+    }
+
+    function actualizarBoton() {
+        var valido = estadoTitular().ok && estadoNumero().ok &&
+            (!esTarjeta() || (estadoVencimiento().ok && estadoCvv().ok));
+        boton.disabled = !valido;
+        boton.classList.toggle('pago-boton-listo', valido);
+    }
+
+    function validarTodo(mostrar) {
+        marcarCampo(titular, estadoTitular(), mostrar || tocados.titular);
+        marcarCampo(numero, estadoNumero(), mostrar || tocados.numero);
+        if (esTarjeta()) {
+            marcarCampo(vencimiento, estadoVencimiento(), mostrar || tocados.vencimiento);
+            marcarCampo(cvv, estadoCvv(), mostrar || tocados.cvv);
+        }
+        actualizarBoton();
+    }
+
+    function actualizarTipo() {
+        var tarjetaActiva = esTarjeta();
+        grid.classList.toggle('sin-tarjeta', !tarjetaActiva);
+        document.querySelectorAll('.solo-tarjeta').forEach(function (el) {
+            el.hidden = !tarjetaActiva;
+        });
+        if (tarjetaActiva) {
+            etiquetaNumero.textContent = 'Número de la tarjeta';
+            ayudaNumero.textContent = 'Visa/Mastercard 16 dígitos; American Express 15.';
+            numero.setAttribute('maxlength', '19');
+            numero.setAttribute('autocomplete', 'cc-number');
+            numero.setAttribute('placeholder', '0000 0000 0000 0000');
+            titular.setAttribute('maxlength', '26');
+            titular.setAttribute('placeholder', 'COMO APARECE EN LA TARJETA');
+            aviso.hidden = false;
+        } else {
+            etiquetaNumero.textContent = tipo.value === 'NEQUI' ? 'Número de celular Nequi' : 'Número o referencia';
+            ayudaNumero.textContent = tipo.value === 'NEQUI' ? 'El número de tu cuenta Nequi.' : 'Una referencia para identificar el método.';
+            numero.setAttribute('maxlength', '20');
+            numero.setAttribute('autocomplete', 'off');
+            numero.setAttribute('placeholder', tipo.value === 'NEQUI' ? '300 123 4567' : 'Referencia');
+            titular.setAttribute('maxlength', '100');
+            titular.setAttribute('placeholder', 'Nombre del titular');
+            vencimiento.value = '';
+            cvv.value = '';
+            [vencimiento, cvv].forEach(function (campo) {
+                var envoltura = campo.closest('.pago-campo');
+                campo.classList.remove('valido', 'invalido');
+                envoltura.classList.remove('valido', 'invalido');
+                campo.removeAttribute('aria-invalid');
+                var error = envoltura.querySelector('.pago-error-cliente');
+                if (error) { error.textContent = ''; }
+            });
+            aviso.hidden = true;
+        }
+        actualizarTarjeta();
+        validarTodo(false);
+    }
+
+    // -------------------------------------------------- Teclas y pegado
+    function bloquearNoDigitos(evento) {
+        if (evento.ctrlKey || evento.metaKey || evento.altKey) { return; }
+        var permitidas = ['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Tab', 'Home', 'End'];
+        if (permitidas.indexOf(evento.key) !== -1) { return; }
+        if (!/^\d$/.test(evento.key)) { evento.preventDefault(); }
+    }
+
+    numero.addEventListener('keydown', bloquearNoDigitos);
+    cvv.addEventListener('keydown', bloquearNoDigitos);
+    vencimiento.addEventListener('keydown', function (evento) {
+        if (evento.ctrlKey || evento.metaKey || evento.altKey) { return; }
+        var permitidas = ['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End', '/'];
+        if (permitidas.indexOf(evento.key) !== -1) { return; }
+        if (!/^\d$/.test(evento.key)) { evento.preventDefault(); }
+    });
+    titular.addEventListener('keydown', function (evento) {
+        if (evento.ctrlKey || evento.metaKey || evento.altKey) { return; }
+        var permitidas = ['Backspace', 'Delete', 'ArrowLeft', 'ArrowRight', 'Tab', 'Home', 'End', ' '];
+        if (permitidas.indexOf(evento.key) !== -1) { return; }
+        if (!/^[A-Za-zÀ-ÿÑñ]$/.test(evento.key)) { evento.preventDefault(); }
+    });
+
+    // -------------------------------------------------- Entrada de datos
+    titular.addEventListener('input', function () {
+        this.value = this.value
+            .replace(/[^A-Za-zÀ-ÿÑñ ]/g, '')
+            .replace(/\s+/g, ' ')
+            .slice(0, esTarjeta() ? 26 : 100)
+            .toUpperCase();
+        actualizarTarjeta();
+        validarTodo(false);
+    });
+
+    numero.addEventListener('input', function () {
+        var m = detectarMarca(soloDigitos(this.value));
+        var maximo = esTarjeta() ? longitudMarca(m) : 20;
+        var digitos = soloDigitos(this.value).slice(0, maximo);
+        this.value = esTarjeta() ? agrupar(digitos, m) : digitos;
+        actualizarTarjeta();
+        validarTodo(false);
+    });
+
+    vencimiento.addEventListener('input', function () {
+        var digitos = soloDigitos(this.value).slice(0, 4);
+        this.value = digitos.length > 2 ? digitos.slice(0, 2) + '/' + digitos.slice(2) : digitos;
+        actualizarTarjeta();
+        validarTodo(false);
+    });
+
+    cvv.addEventListener('input', function () {
+        var maximo = marca === 'AMEX' ? 4 : 3;
+        this.value = soloDigitos(this.value).slice(0, maximo);
+        actualizarTarjeta();
+        validarTodo(false);
+    });
+
+    [['titular', titular], ['numero', numero], ['vencimiento', vencimiento], ['cvv', cvv]].forEach(function (par) {
+        var nombre = par[0];
+        var campo = par[1];
+        campo.addEventListener('blur', function () {
+            tocados[nombre] = true;
+            actualizarTarjeta();
+            validarTodo(false);
+        });
+    });
+
+    // El CVV gira la tarjeta; al salir vuelve a su cara frontal.
+    cvv.addEventListener('focus', function () {
+        if (esTarjeta()) { tarjeta.classList.add('volteada'); }
+    });
+    cvv.addEventListener('blur', function () {
+        tarjeta.classList.remove('volteada');
+    });
+
+    // Mostrar el CVV es opcional y no cambia lo que se envía.
+    verCvv.addEventListener('click', function () {
+        var mostrar = cvv.type === 'password';
+        cvv.type = mostrar ? 'text' : 'password';
+        verCvv.setAttribute('aria-pressed', mostrar ? 'true' : 'false');
+        verCvv.textContent = mostrar ? 'Ocultar' : 'Ver';
+    });
+
+    tipo.addEventListener('change', actualizarTipo);
+
+    form.addEventListener('submit', function (evento) {
+        validarTodo(true);
+        if (boton.disabled) {
+            evento.preventDefault();
+            var primerError = form.querySelector('.pago-campo.invalido input');
+            if (primerError) { primerError.focus(); }
+        }
+    });
+
+    // -------------------------------------------------- Inclinación 3D
+    if (!sinMovimiento && escena) {
+        escena.addEventListener('pointermove', function (evento) {
+            if (tarjeta.classList.contains('volteada')) { return; }
+            var caja = escena.getBoundingClientRect();
+            var x = (evento.clientX - caja.left) / caja.width - 0.5;
+            var y = (evento.clientY - caja.top) / caja.height - 0.5;
+            tarjeta.style.setProperty('--rx', (-y * 8).toFixed(2) + 'deg');
+            tarjeta.style.setProperty('--ry', (x * 12).toFixed(2) + 'deg');
+        });
+        escena.addEventListener('pointerleave', function () {
+            tarjeta.style.setProperty('--rx', '0deg');
+            tarjeta.style.setProperty('--ry', '0deg');
         });
     }
-    selectTipo.addEventListener('change', actualizarVencimiento);
-    window.addEventListener('DOMContentLoaded', actualizarVencimiento);
+
+    // Si el servidor devolvió datos ya escritos, se reflejan en la tarjeta.
+    actualizarTipo();
+})();
 </script>
 {% endblock %}

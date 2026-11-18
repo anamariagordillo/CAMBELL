@@ -35,7 +35,8 @@ class CobroBase(TestCase):
             "trab@example.com", Rol.TRABAJADOR, estado_verificacion=EstadoVerificacion.APROBADO
         )
         self.metodo = servicios.registrar_metodo(
-            self.cliente, "TARJETA", "Ana Perez", "4242 4242 4242 4242", 12, ANIO + 2
+            self.cliente, "TARJETA", "Ana Perez", "4242 4242 4242 4242", 12, ANIO + 2,
+            cvv="123",
         )
 
     def solicitud(self, precio=Decimal("100000"), completar=True, **extra):

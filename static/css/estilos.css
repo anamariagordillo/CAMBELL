@@ -1378,3 +1378,203 @@ html.fade-secciones .footer.visible {
 }
 .caja-filtros { background: var(--superficie); padding: 20px; border-radius: 8px; margin-bottom: 25px; border: 1px solid var(--borde); }
 .categoria-badge { display: inline-block; background: var(--naranja-suave); color: var(--naranja); padding: 3px 10px; border-radius: 20px; font-size: 12px; margin-left: 8px; }
+
+/* Indicador de fortaleza de la contraseña (registro y cambio de clave). */
+.fortaleza { margin: 6px 0 12px; }
+.fortaleza-barras { display: flex; gap: 5px; margin-bottom: 5px; }
+.fortaleza-barras span {
+    height: 5px; flex: 1; border-radius: 3px;
+    background: var(--superficie-2); transition: background 0.2s ease;
+}
+.fortaleza-barras span.activa { background: var(--rojo); }
+.fortaleza-barras span.nivel2 { background: var(--ambar); }
+.fortaleza-barras span.nivel3 { background: var(--naranja); }
+.fortaleza-barras span.nivel4 { background: var(--verde); }
+
+/* ================================================================
+   Métodos de pago · tarjeta 3D
+   ================================================================ */
+.pago-panel { border: 1px solid var(--borde); }
+.pago-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+    gap: 28px;
+    align-items: start;
+    margin-top: 18px;
+}
+.pago-grid.sin-tarjeta { grid-template-columns: minmax(0, 1fr); }
+.pago-grid.sin-tarjeta .pago-campos { max-width: 540px; }
+.pago-campos { min-width: 0; }
+.pago-campo { margin-bottom: 14px; }
+.pago-campo label {
+    display: block; font-size: 12px; color: var(--texto-suave);
+    text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;
+}
+.pago-input-envoltura { position: relative; }
+.pago-input-envoltura input {
+    width: 100%; background: var(--superficie-2); color: var(--texto);
+    border: 1px solid var(--borde); border-radius: 8px;
+    padding: 12px 42px 12px 13px; font-size: 15px; font-family: inherit;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.pago-input-envoltura input:focus {
+    outline: none; border-color: var(--naranja);
+    box-shadow: 0 0 0 3px var(--naranja-suave);
+}
+.pago-input-envoltura input.valido {
+    border-color: var(--verde);
+    box-shadow: 0 0 0 2px rgba(124, 227, 139, 0.18);
+}
+.pago-input-envoltura input.invalido {
+    border-color: var(--rojo);
+    box-shadow: 0 0 0 2px rgba(255, 107, 107, 0.16);
+    animation: pago-shake 0.32s ease;
+}
+.pago-check {
+    position: absolute; right: 13px; top: 50%;
+    transform: translateY(-50%) scale(0.55);
+    color: var(--verde); font-weight: 800; font-size: 16px;
+    opacity: 0; transition: opacity 0.18s ease, transform 0.18s ease;
+    pointer-events: none;
+}
+.pago-campo.valido .pago-check { opacity: 1; transform: translateY(-50%) scale(1); }
+.pago-fila { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.pago-ayuda { display: block; color: var(--texto-tenue); font-size: 11px; margin-top: 5px; }
+.pago-ojo {
+    background: none; border: none; color: var(--naranja); cursor: pointer;
+    font-size: 12px; font-weight: 600; padding: 4px 0 0; font-family: inherit;
+}
+.pago-ojo:hover, .pago-ojo:focus-visible { text-decoration: underline; }
+.pago-aviso {
+    margin: 6px 0 0; padding: 9px 12px; font-size: 12px;
+    color: var(--texto-suave); background: var(--naranja-suave);
+    border-left: 3px solid var(--naranja); border-radius: 5px;
+}
+#btnGuardarPago:disabled { cursor: not-allowed; filter: grayscale(0.5); opacity: 0.55; }
+#btnGuardarPago.pago-boton-listo { animation: pago-listo 0.35s ease; }
+
+@keyframes pago-shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-5px); }
+    40% { transform: translateX(5px); }
+    60% { transform: translateX(-3px); }
+    80% { transform: translateX(3px); }
+}
+@keyframes pago-listo {
+    0% { transform: scale(1); }
+    50% { transform: scale(1.03); }
+    100% { transform: scale(1); }
+}
+
+/* Tarjeta */
+.tarjeta-escena {
+    perspective: 1200px; width: 100%; max-width: 340px;
+    margin: 6px auto 0;
+}
+.tarjeta3d {
+    --rx: 0deg;
+    --ry: 0deg;
+    --tarjeta-fondo: linear-gradient(135deg, #1c1d22, #3a3d46);
+    position: relative; width: 100%; aspect-ratio: 1.586 / 1;
+    transform-style: preserve-3d;
+    transform: rotateX(var(--rx)) rotateY(var(--ry));
+    transition: transform 0.35s ease;
+}
+.tarjeta3d.volteada { transform: rotateX(var(--rx)) rotateY(calc(180deg + var(--ry))); }
+.tarjeta3d.marca-visa { --tarjeta-fondo: linear-gradient(135deg, #101a5c, #2a3fb8); }
+.tarjeta3d.marca-mastercard { --tarjeta-fondo: linear-gradient(135deg, #2b1608, #c0561c); }
+.tarjeta3d.marca-amex { --tarjeta-fondo: linear-gradient(135deg, #07383f, #0f7c86); }
+.tarjeta3d.marca-otra { --tarjeta-fondo: linear-gradient(135deg, #1c1d22, #3a3d46); }
+.tarjeta3d-cara {
+    position: absolute; inset: 0; padding: 18px 20px;
+    border-radius: 16px; color: #fff; overflow: hidden;
+    background: var(--tarjeta-fondo);
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45);
+    backface-visibility: hidden; -webkit-backface-visibility: hidden;
+    display: flex; flex-direction: column; justify-content: space-between;
+}
+.tarjeta3d-frente::after {
+    content: ""; position: absolute; inset: -40% -10%;
+    background: linear-gradient(115deg, transparent 38%, rgba(255, 255, 255, 0.16) 50%, transparent 62%);
+    transform: translateX(-45%);
+    pointer-events: none;
+}
+.tarjeta3d.completa .tarjeta3d-frente::after { animation: pago-brillo 1.1s ease; }
+.tarjeta3d-reverso { transform: rotateY(180deg); }
+.tarjeta3d-fila { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.tarjeta3d-chip {
+    width: 38px; height: 28px; border-radius: 6px;
+    background: linear-gradient(135deg, #f5d78a, #b58b2f);
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+}
+.tarjeta3d-marca {
+    font-size: 15px; font-weight: 800; letter-spacing: 1.5px;
+    text-transform: uppercase; text-align: right;
+}
+.tarjeta3d-numero {
+    margin: 12px 0; font-family: "Courier New", Courier, monospace;
+    font-size: clamp(15px, 4.4vw, 20px); font-weight: 700;
+    letter-spacing: 2px; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.tarjeta3d-pie { align-items: flex-end; }
+.tarjeta3d-etiqueta {
+    display: block; font-size: 9px; letter-spacing: 1px;
+    text-transform: uppercase; opacity: 0.75; margin-bottom: 3px;
+}
+.tarjeta3d-valor {
+    font-size: 12px; font-weight: 600; letter-spacing: 1px;
+    text-transform: uppercase; white-space: nowrap;
+    overflow: hidden; text-overflow: ellipsis; max-width: 190px;
+}
+.tarjeta3d-vencimiento { text-align: right; }
+.tarjeta3d-check {
+    position: absolute; right: 16px; bottom: 16px;
+    width: 26px; height: 26px; border-radius: 50%;
+    display: grid; place-items: center;
+    background: #2e7d32; color: #fff; font-size: 15px; font-weight: 800;
+    opacity: 0; transform: scale(0.4);
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+.tarjeta3d.completa .tarjeta3d-check { opacity: 1; transform: scale(1); }
+.tarjeta3d-banda {
+    display: block; height: 38px; margin: 4px -20px 14px;
+    background: rgba(0, 0, 0, 0.65);
+}
+.tarjeta3d-firma {
+    display: flex; align-items: center; justify-content: flex-end; gap: 10px;
+    background: rgba(255, 255, 255, 0.9); color: #111;
+    border-radius: 4px; padding: 8px 10px; min-height: 36px;
+}
+.tarjeta3d-firma .tarjeta3d-etiqueta { color: #444; opacity: 1; margin: 0; }
+.tarjeta3d-cvv { font-family: "Courier New", Courier, monospace; font-weight: 700; letter-spacing: 2px; }
+.tarjeta3d-leyenda { font-size: 10px; opacity: 0.65; text-align: right; }
+
+@keyframes pago-brillo {
+    0% { transform: translateX(-45%); }
+    100% { transform: translateX(45%); }
+}
+
+@media (max-width: 760px) {
+    .pago-grid { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+    .tarjeta-escena { max-width: 320px; }
+}
+@media (max-width: 480px) {
+    .pago-fila { grid-template-columns: 1fr; }
+    .tarjeta-escena { max-width: 100%; }
+    .tarjeta3d-cara { padding: 14px 16px; }
+    .tarjeta3d-banda { margin-left: -16px; margin-right: -16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tarjeta3d,
+    .pago-check,
+    .pago-input-envoltura input,
+    .tarjeta3d-check,
+    .tarjeta3d-frente::after,
+    #btnGuardarPago.pago-boton-listo {
+        transition: none !important;
+        animation: none !important;
+    }
+}

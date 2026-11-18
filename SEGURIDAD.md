@@ -15,14 +15,14 @@ correcciones aplicadas, las verificaciones ejecutadas y lo que queda pendiente.
 
 | Verificación | Resultado |
 | --- | --- |
-| Suite de pruebas | **520 pruebas OK** |
+| Suite de pruebas | **607 pruebas OK** |
 | `python manage.py check --deploy` (DEBUG=False, SECRET_KEY larga) | **Sin advertencias** |
 | `bandit` (código de la aplicación) | **0 hallazgos MEDIUM/HIGH**; solo LOW revisados y aceptados |
 | `pip-audit --local` | **Sin vulnerabilidades conocidas** |
 | `pip-audit -r requirements.txt` | **Sin vulnerabilidades conocidas** |
 
 Las pruebas se ejecutaron antes y después de cada lote. La línea base era de 455
-pruebas; al final quedaron 520.
+pruebas; al final quedaron 607.
 
 ## 2. Cómo reproducir las verificaciones
 
@@ -228,10 +228,96 @@ despliegue real con usuarios.
 ## 6. Notas de operación
 
 - Las cuentas demo de `seed` siguen existiendo solo con `DEBUG=True`. Al cambiar
-  la contraseña de un usuario demo, `seed` ya no la resetea.
-- `Admin1234` puede seguir usándose para iniciar sesión en una cuenta demo ya
-  creada, pero los validadores actuales la rechazan si se cambia por formulario.
+  la contraseña de un usuario demo, `seed` ya no la resetea. Las claves demo
+  actuales cumplen la política vigente: `Admin1234!`, `Cliente1234!`,
+  `Trabajador1234!` y `Aliado1234!`.
+- Las contraseñas demo antiguas sin símbolo (`Admin1234`, etc.) siguen sirviendo
+  para iniciar sesión en una cuenta ya creada, pero los validadores actuales las
+  rechazan si se cambian por formulario.
 - Los modelos `.joblib` sin `.sha256` se ignoran por seguridad. Si el motor de
   recomendación usa reglas, es el comportamiento esperado hasta reentrenar.
 - Los límites por minuto/hora son ventanas deslizantes simples basadas en caché;
   no son un sistema de cuotas exacto, sino una barrera contra abuso.
+
+## 7. Validación de formularios y pago con tarjeta
+
+### 7.1 Reglas centrales
+
+Las reglas viven en `config/validadores.py` y se usan tanto en los modelos y
+formularios como en los servicios. El servidor no confía en el HTML ni en el
+JavaScript del navegador: aunque alguien cambie los atributos del formulario,
+la petición se vuelve a validar.
+
+| Dato | Regla |
+| --- | --- |
+| Nombres | 2 a 60 caracteres; letras, tildes, ñ, espacios, apóstrofo y guion |
+| Cédula | 6 a 10 dígitos, sin cero inicial |
+| Cédula de extranjería / pasaporte | Formato numérico o alfanumérico según el tipo |
+| NIT | 9 dígitos + dígito de verificación (algoritmo DIAN) |
+| Celular | 10 dígitos empezando por 3 |
+| Teléfono fijo | 7 o 10 dígitos |
+| Correo | Minúsculas, sin espacios, máximo 254 caracteres |
+| Contraseña | 10 a 64 caracteres, mayúscula, minúscula, número y símbolo |
+| Dirección | Letras, números y `# - . ,`; máximo 120 caracteres |
+| Textos | Sin etiquetas HTML ni caracteres de control; se escapan al mostrar |
+| Montos | `Decimal` positivo, 2 decimales y tope de 100.000.000 |
+| Calificación | Entero entre 1 y 5 |
+| Fechas | Rangos coherentes; vencimiento de tarjeta no pasado |
+| Selects | El valor debe pertenecer a la lista definida por el servidor |
+| Coordenadas | Latitud -90..90; longitud -180..180; sin NaN/Infinito |
+
+Cada regla tiene pruebas de caso válido, inválido, límites e intentos de
+inyección (`<script>`, `' OR 1=1`). Los formularios también incluyen
+`maxlength`, `pattern`, `inputmode`, `autocomplete` y JavaScript propio que
+bloquea teclas no permitidas y limpia lo pegado. Los campos de cédula y celular
+usan `type="text"` con `inputmode="numeric"`.
+
+### 7.2 Formulario de tarjeta 3D
+
+La pantalla `pagos/metodos` permite registrar tarjeta, Nequi o efectivo. Para
+tarjetas:
+
+- El número se agrupa 4-4-4-4 (Visa/Mastercard) o 4-6-5 (American Express).
+- Se detecta la marca por BIN: Visa 16, Mastercard 16, Amex 15 y otras 13 a 19.
+- El algoritmo de Luhn se ejecuta en el navegador y otra vez en el servidor.
+- El titular se guarda en mayúsculas, solo letras/tildes/ñ/espacios, máximo 26.
+- El vencimiento se escribe `MM/AA` con barra automática y no puede estar vencido.
+- El CVV es de 3 dígitos (4 en Amex), se escribe como contraseña y no se muestra
+  en la tarjeta 3D.
+- Cada campo muestra su error en español; el botón permanece deshabilitado
+  hasta que el formulario es válido.
+- La tarjeta gira al enfocar el CVV, cambia de color/logo según la marca,
+  brilla al completar un campo y se inclina con el puntero. Todo respeta
+  `prefers-reduced-motion` y el diseño es responsive.
+
+### 7.3 Datos que se guardan del pago
+
+`MetodoPago` solo almacena:
+
+- tipo de método;
+- titular;
+- marca (VISA, MASTERCARD, AMEX u OTRA);
+- últimos 4 dígitos enmascarados (`•••• 4242`);
+- mes y año de vencimiento;
+- una referencia simulada de pasarela (`token_pasarela`) que no se deriva del
+  número.
+
+Nunca se guardan el número completo ni el CVV. El número y el CVV solo existen
+en memoria durante la petición; el formulario borra el CVV de sus datos antes
+de devver el control y el número no se vuelve a pintar si hay un error. La vista
+usa `@never_cache` para evitar que la página quede en caché y
+`@sensitive_post_parameters("numero", "cvv")` para que esos campos no aparezcan
+en un informe de error de Django. El registro solo acepta `POST` con CSRF.
+
+### 7.4 Verificación de esta fase
+
+```bash
+python manage.py test          # 607 pruebas OK
+python manage.py check         # sin issues
+```
+
+Las pruebas de `pagos` cubren Luhn válido e inválido, longitudes por marca,
+Amex con CVV de 4, CVV faltante, vencimiento vencido o con formato incorrecto,
+titular con números, tipo manipulado, que el número completo y el CVV no se
+guarden, que el número no se repinte tras un error, los permisos por rol y las
+cabeceras de caché.

@@ -36,7 +36,30 @@ class UsuarioChangeForm(forms.ModelForm):
 
     class Meta:
         model = Usuario
-        fields = "__all__"
+        # Lista explícita: `__all__` incluiría campos internos (bloqueos, intentos
+        # fallidos, fechas) que no deben poder enviarse desde el formulario.
+        fields = (
+            "correo",
+            "password",
+            "nombre",
+            "rol",
+            "telefono",
+            "localidad",
+            "barrio",
+            "estado_verificacion",
+            "numero_documento",
+            "documento",
+            "selfie",
+            "fecha_vencimiento_documento",
+            "antecedentes",
+            "fecha_consulta_antecedentes",
+            "calificacion_promedio",
+            "total_calificaciones",
+            "bloqueado",
+            "is_superuser",
+            "groups",
+            "user_permissions",
+        )
 
 
 @admin.register(Usuario)
@@ -61,6 +84,16 @@ class UsuarioAdmin(BaseUserAdmin):
     add_fieldsets = (
         (None, {"classes": ("wide",), "fields": ("correo", "nombre", "rol", "password1", "password2")}),
     )
+
+    # Un administrador que no sea superusuario no puede ascenderse a sí mismo ni
+    # cambiar roles o permisos. Django ya limita el acceso al panel, pero esto
+    # evita una escalada de privilegios si alguien delega el cambio de usuarios.
+    CAMPOS_PRIVILEGIADOS = ("rol", "is_superuser", "groups", "user_permissions")
+
+    def get_readonly_fields(self, request, obj=None):
+        if request.user.is_superuser:
+            return super().get_readonly_fields(request, obj)
+        return self.CAMPOS_PRIVILEGIADOS
 
 
 @admin.register(CoberturaTrabajador)

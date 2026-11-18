@@ -18,6 +18,8 @@ from .push import (
 from .servicios import crear_notificacion
 
 PASSWORD = "Clave1234"
+# Ruta simbólica: las pruebas reemplazan `_aplicacion`, así que nunca se lee.
+CREDENCIALES_FALSAS = "credenciales-falsas.json"
 
 
 def crear_usuario(correo="cliente@example.com", rol=Rol.CLIENTE):
@@ -113,7 +115,7 @@ class EnvioPushTests(TestCase):
         with override_settings(FCM_HABILITADO=False):
             self.assertEqual(enviar_push(self.usuario, self.notificacion), 0)
 
-    @override_settings(FCM_HABILITADO=True, FCM_CREDENCIALES="/tmp/fake.json")
+    @override_settings(FCM_HABILITADO=True, FCM_CREDENCIALES=CREDENCIALES_FALSAS)
     def test_envia_a_cada_dispositivo_registrado(self):
         registrar_token(self.usuario, "token-1")
         registrar_token(self.usuario, "token-2")
@@ -129,7 +131,7 @@ class EnvioPushTests(TestCase):
         self.assertEqual(len(mensajeria.enviados), 2)
         self.assertEqual(mensajeria.enviados[0]["data"]["bandeja"], "abrir")
 
-    @override_settings(FCM_HABILITADO=True, FCM_CREDENCIALES="/tmp/fake.json")
+    @override_settings(FCM_HABILITADO=True, FCM_CREDENCIALES=CREDENCIALES_FALSAS)
     def test_un_fallo_de_fcm_no_rompe_la_notificacion(self):
         registrar_token(self.usuario, "token-1")
         with mock.patch("mensajeria.push._aplicacion", return_value=None):
@@ -224,7 +226,7 @@ class ConfiguracionWebTests(TestCase):
 
     @override_settings(
         FCM_HABILITADO=True,
-        FCM_CREDENCIALES="/tmp/fake.json",
+        FCM_CREDENCIALES=CREDENCIALES_FALSAS,
         FCM_VAPID_PUBLIC_KEY="vapid",
         FIREBASE_WEB_CONFIG=CONFIGURACION_WEB,
     )
@@ -235,7 +237,7 @@ class ConfiguracionWebTests(TestCase):
 
     @override_settings(
         FCM_HABILITADO=True,
-        FCM_CREDENCIALES="/tmp/fake.json",
+        FCM_CREDENCIALES=CREDENCIALES_FALSAS,
         FCM_VAPID_PUBLIC_KEY="",
         FIREBASE_WEB_CONFIG=CONFIGURACION_WEB,
     )

@@ -117,7 +117,12 @@ def enviar_push(usuario, notificacion):
             enviados += 1
         except Exception as error:
             # Un token vencido no debe romper la creación de la notificación.
-            logger.warning("No se pudo enviar el push a %s: %s", token[:12], error)
+            # No se escribe el token (ni un prefijo) en el log: es una credencial.
+            logger.warning(
+                "No se pudo enviar el push al dispositivo %s: %s",
+                dispositivo.pk,
+                error,
+            )
 
     return enviados
 

@@ -132,6 +132,24 @@ class EnvioPushTests(TestCase):
         self.assertEqual(mensajeria.enviados[0]["data"]["bandeja"], "abrir")
 
     @override_settings(FCM_HABILITADO=True, FCM_CREDENCIALES=CREDENCIALES_FALSAS)
+    def test_un_token_vencido_no_se_escribe_en_el_log(self):
+        registrar_token(self.usuario, "token-secreto-123")
+        mensajeria = MensajeriaFalsa()
+        mensajeria.send = mock.Mock(side_effect=RuntimeError("token inválido"))
+        modulo = types.ModuleType("firebase_admin")
+        modulo.messaging = mensajeria
+
+        with mock.patch.dict(sys.modules, {"firebase_admin": modulo}), \
+                mock.patch("mensajeria.push._aplicacion", return_value=object()), \
+                self.assertLogs("mensajeria.push", level="WARNING") as registro:
+            enviados = enviar_push(self.usuario, self.notificacion)
+
+        self.assertEqual(enviados, 0)
+        texto = "\n".join(registro.output)
+        self.assertNotIn("token-secreto", texto)
+        self.assertIn("dispositivo", texto)
+
+    @override_settings(FCM_HABILITADO=True, FCM_CREDENCIALES=CREDENCIALES_FALSAS)
     def test_un_fallo_de_fcm_no_rompe_la_notificacion(self):
         registrar_token(self.usuario, "token-1")
         with mock.patch("mensajeria.push._aplicacion", return_value=None):

@@ -1,6 +1,7 @@
 import mimetypes
 
 from cryptography.exceptions import InvalidTag
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
@@ -12,6 +13,8 @@ from django.urls import reverse
 from django.utils.http import content_disposition_header
 from django.views.decorators.http import require_POST
 from django.views.generic import TemplateView
+
+from config.limites import permitir
 
 from . import servicios
 from .catalogos import OFICIOS, TIPOS_ALIADO
@@ -128,6 +131,22 @@ def recuperar_password(request):
         return redirect(destino_para(request.user))
 
     if request.method == "POST":
+        # Evita que una misma conexión pida enlaces masivamente (spam de correos
+        # y fuerza bruta sobre correos ajenos).
+        ip = request.META.get("REMOTE_ADDR") or "desconocida"
+        if not permitir(
+            f"recuperar_password:{ip}",
+            settings.RECUPERACIONES_PASSWORD_POR_HORA,
+            3600,
+        ):
+            form = RecuperarPasswordForm(request.POST)
+            form.add_error(
+                None,
+                "Pediste demasiados enlaces desde esta conexión. "
+                "Espera una hora e inténtalo de nuevo.",
+            )
+            return render(request, "usuarios/recuperar_password.html", {"form": form})
+
         form = RecuperarPasswordForm(request.POST)
         if form.is_valid():
             correo = form.cleaned_data["correo"]

@@ -46,6 +46,25 @@ class ValidacionPasswordTests(TestCase):
 
 
 class RecuperarPasswordTests(BaseCuentaTests):
+    def setUp(self):
+        cache.clear()
+
+    @override_settings(
+        EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend",
+        RECUPERACIONES_PASSWORD_POR_HORA=2,
+    )
+    def test_limita_las_solicitudes_por_conexion(self):
+        self.crear_cliente()
+        url = reverse("usuarios:recuperar_password")
+        self.client.post(url, {"correo": "cli@example.com"})
+        self.client.post(url, {"correo": "cli@example.com"})
+
+        r = self.client.post(url, {"correo": "cli@example.com"})
+
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "demasiados enlaces")
+        self.assertEqual(len(mail.outbox), 2)
+
     @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
     def test_envia_correo_y_crea_token(self):
         self.crear_cliente()

@@ -35,6 +35,14 @@ def leer_settings(impresion, **variables):
     return resultado.stdout.strip()
 
 
+class EscaparXmlTests(SimpleTestCase):
+    def test_escapa_los_caracteres_de_xml(self):
+        from config.exportacion import escapar_xml
+
+        self.assertEqual(escapar_xml("A & B < C > D"), "A &amp; B &lt; C &gt; D")
+        self.assertEqual(escapar_xml('comillas " y \' intactas'), 'comillas " y \' intactas')
+
+
 class DebugPorDefectoTests(SimpleTestCase):
     def test_sin_variable_debug_queda_apagado(self):
         """Si nadie define DEBUG, el proyecto no debe arrancar en modo depuración."""

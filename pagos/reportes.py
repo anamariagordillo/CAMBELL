@@ -11,9 +11,8 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
-from xml.sax.saxutils import escape
 
-from config.exportacion import texto_seguro
+from config.exportacion import escapar_xml, texto_seguro
 
 MARCA = "Cambell"
 SLOGAN = "Conectamos el talento de tu barrio, con seguridad"
@@ -193,7 +192,7 @@ def generar_pdf(pagos, trabajador, desde, hasta):
     estilo_pie = ParagraphStyle("pie", fontName="Helvetica", fontSize=8, textColor=colors.HexColor("#8A8A8A"))
 
     def celda(valor):
-        return Paragraph(escape(str(valor)), estilo_celda)
+        return Paragraph(escapar_xml(str(valor)), estilo_celda)
 
     elementos = [
         Paragraph(MARCA, estilo_marca),
@@ -219,7 +218,7 @@ def generar_pdf(pagos, trabajador, desde, hasta):
     estilo_encabezado = ParagraphStyle(
         "encabezado", parent=estilo_celda, fontName="Helvetica-Bold", textColor=colors.white
     )
-    tabla_datos = [[Paragraph(escape(c), estilo_encabezado) for c in COLUMNAS]]
+    tabla_datos = [[Paragraph(escapar_xml(c), estilo_encabezado) for c in COLUMNAS]]
     for fecha, solicitud, cliente, monto, comision, neto in filas:
         tabla_datos.append([
             celda(fecha), celda(solicitud), celda(cliente),
@@ -230,7 +229,7 @@ def generar_pdf(pagos, trabajador, desde, hasta):
     )
     # El total ocupa toda la fila para que el valor nunca se parta en dos líneas.
     tabla_datos.append([
-        Paragraph(f'Total neto&nbsp;&nbsp;&nbsp;<font color="#FF6B00">$ {escape(_dinero(total))}</font>',
+        Paragraph(f'Total neto&nbsp;&nbsp;&nbsp;<font color="#FF6B00">$ {escapar_xml(_dinero(total))}</font>',
                   estilo_total),
         "", "", "", "", "",
     ])
@@ -254,7 +253,7 @@ def generar_pdf(pagos, trabajador, desde, hasta):
     elementos += [tabla, Spacer(1, 12)]
     nota = _nota_recorte(filas, total_registros)
     if nota:
-        elementos += [Paragraph(escape(nota), estilo_pie), Spacer(1, 6)]
+        elementos += [Paragraph(escapar_xml(nota), estilo_pie), Spacer(1, 6)]
     elementos += [
         Paragraph("Documento generado por Cambell - Servicios a domicilio.", estilo_pie),
     ]

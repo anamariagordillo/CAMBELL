@@ -24,9 +24,8 @@ from reportlab.lib.enums import TA_CENTER, TA_RIGHT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
-from xml.sax.saxutils import escape
 
-from config.exportacion import texto_seguro
+from config.exportacion import escapar_xml, texto_seguro
 
 from anuncios.models import Anuncio
 from pagos.models import Pago
@@ -336,7 +335,7 @@ def generar_pdf(reporte):
     )
 
     def celda(valor, estilo=estilo_celda):
-        return Paragraph(escape(str(valor if valor is not None else "-")), estilo)
+        return Paragraph(escapar_xml(str(valor if valor is not None else "-")), estilo)
 
     def tabla_pares(filas):
         """Tabla de dos columnas sin encabezado (indicadores)."""

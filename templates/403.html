@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+
+{% block titulo %}Acceso denegado - Cambell{% endblock %}
+
+{% block contenido %}
+    <section class="auth-container">
+        <div class="auth-card">
+            <h2>Acceso denegado</h2>
+            <p class="txt-s">
+                No tienes permiso para ver esta página. Si crees que es un error,
+                vuelve al inicio o inicia sesión con otra cuenta.
+            </p>
+            <p class="auth-link"><a href="{% url 'usuarios:inicio' %}">Volver al inicio</a></p>
+        </div>
+    </section>
+{% endblock %}

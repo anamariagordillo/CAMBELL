@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+
+{% block titulo %}Página no encontrada - Cambell{% endblock %}
+
+{% block contenido %}
+    <section class="auth-container">
+        <div class="auth-card">
+            <h2>Página no encontrada</h2>
+            <p class="txt-s">
+                La dirección que abriste no existe o el contenido ya no está disponible.
+            </p>
+            <p class="auth-link"><a href="{% url 'usuarios:inicio' %}">Volver al inicio</a></p>
+        </div>
+    </section>
+{% endblock %}

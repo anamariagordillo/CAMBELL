@@ -195,9 +195,13 @@ class Command(BaseCommand):
 
         self.stdout.write("")
         self.stdout.write(self.style.SUCCESS("Cuentas de ejemplo de desarrollo listas:"))
-        self.stdout.write("  admin@cambell.com / Admin1234")
-        self.stdout.write("  cliente@cambell.com / Cliente1234")
-        self.stdout.write("  trabajador@cambell.com / Trabajador1234")
-        self.stdout.write("  electricista@cambell.com / Trabajador1234")
-        self.stdout.write("  carpintero@cambell.com / Trabajador1234")
-        self.stdout.write("  aliado@cambell.com / Aliado1234")
+        for datos in USUARIOS_DEMO:
+            self.stdout.write(f"  {datos['correo']}")
+        # Las contraseñas no se imprimen en la salida: pueden quedar en logs o en
+        # la consola compartida. Están definidas arriba, solo para desarrollo.
+        self.stdout.write(
+            self.style.WARNING(
+                "Las contraseñas demo están definidas en este comando y solo "
+                "sirven con DEBUG=True."
+            )
+        )

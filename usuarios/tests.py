@@ -92,6 +92,9 @@ class RegistroTests(TestCase):
         )
         self.assertIn("correo", r.context["form"].errors)
         self.assertEqual(Usuario.objects.count(), 1)
+        # El formulario no debe confirmarle al visitante que la cuenta existe.
+        self.assertNotContains(r, "ya está registrado")
+        self.assertContains(r, "Si ya tienes una cuenta")
 
     def test_telefono_duplicado(self):
         self.client.post(reverse("usuarios:registro"), self.datos_cliente())

@@ -142,18 +142,18 @@ class RegistroForm(forms.ModelForm):
     def clean_correo(self):
         correo = self.cleaned_data["correo"].strip().lower()
         if Usuario.objects.filter(correo__iexact=correo).exists():
-            self.hay_duplicado = True
-            raise ValidationError("Este correo ya está registrado. Inicia sesión o usa otro correo.")
+            # Mensaje neutro: no se confirma si la cuenta existe o no.
+            raise ValidationError(
+                "No pudimos usar este correo. Si ya tienes una cuenta, inicia sesión "
+                "o recupera tu contraseña."
+            )
         return correo
 
     def clean_telefono(self):
         telefono = self.cleaned_data.get("telefono") or None
         if telefono and Usuario.objects.filter(telefono=telefono).exists():
-            self.hay_duplicado = True
-            raise ValidationError("Este teléfono ya está registrado con otra cuenta.")
+            raise ValidationError("No pudimos usar este teléfono. Revisa el número o usa otro.")
         return telefono
-
-    hay_duplicado = False
 
     def _obligatorio(self, datos, campo, mensaje):
         valor = datos.get(campo)
@@ -183,8 +183,10 @@ class RegistroForm(forms.ModelForm):
             self._obligatorio(datos, "selfie", "Debes subir una selfie de verificación")
             numero = datos.get("numero_documento")
             if numero and Usuario.objects.filter(numero_documento=numero).exists():
-                self.hay_duplicado = True
-                self.add_error("numero_documento", "Este número de documento ya está registrado con otra cuenta.")
+                self.add_error(
+                    "numero_documento",
+                    "No pudimos usar este número de documento. Revisa el dato o usa otro.",
+                )
             for campo in ("razon_social", "nit", "tipo_aliado", "direccion_negocio", "documento_legal"):
                 datos[campo] = None
         elif rol == Rol.ALIADO_COMERCIAL:
@@ -197,8 +199,9 @@ class RegistroForm(forms.ModelForm):
                               "Debes subir el documento legal del negocio (RUT o cámara de comercio)")
             nit = datos.get("nit")
             if nit and Usuario.objects.filter(nit=nit).exists():
-                self.hay_duplicado = True
-                self.add_error("nit", "Este NIT ya está registrado con otra cuenta.")
+                self.add_error(
+                    "nit", "No pudimos usar este NIT. Revisa el dato o usa otro."
+                )
             for campo in ("oficio", "anios_experiencia", "tarifa_hora", "cuenta_bancaria",
                           "numero_documento", "documento", "selfie"):
                 datos[campo] = None

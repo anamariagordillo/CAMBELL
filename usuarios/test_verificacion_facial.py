@@ -24,7 +24,7 @@ from .verificacion_facial import (
     registrar_archivo,
 )
 
-PASSWORD = "Clave1234"
+PASSWORD = "Clave1234!"
 MEDIA_TEMPORAL = tempfile.mkdtemp()
 
 

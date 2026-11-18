@@ -1,14 +1,21 @@
 from django import forms
 from django.contrib.auth.forms import AuthenticationForm
 from django.core.exceptions import ValidationError
-from django.core.validators import RegexValidator
 
+from config.validadores import (
+    TipoDocumento,
+    limpiar_correo,
+    limpiar_nit,
+    limpiar_nombre,
+    limpiar_telefono,
+    validar_nombre,
+)
 from solicitudes.models import CategoriaServicio
 
 from .catalogos import OFICIOS, TIPOS_ALIADO
 from .localidades import LOCALIDADES, nombres_localidades
 from .models import CoberturaTrabajador, EstadoVerificacion, Rol, Usuario
-from .politicas import MSG_PASSWORD, PATRON_PASSWORD, validar_password
+from .politicas import validar_password
 from .validadores import validar_archivo
 
 ROLES_REGISTRABLES = [
@@ -57,18 +64,26 @@ class RegistroForm(forms.ModelForm):
     """
 
     nombre = forms.CharField(
-        label="Nombre completo", min_length=3, max_length=100,
-        validators=[RegexValidator(r"^[A-Za-zÀ-ÿ\s]+$", "El nombre solo debe contener letras")],
+        label="Nombre completo", min_length=2, max_length=60,
+        validators=[validar_nombre],
+        widget=forms.TextInput(attrs={
+            "autocomplete": "name", "maxlength": 60, "minlength": 2,
+        }),
     )
-    correo = forms.EmailField(label="Correo")
+    correo = forms.EmailField(
+        label="Correo",
+        widget=forms.EmailInput(attrs={"autocomplete": "email", "maxlength": 254}),
+    )
     password = forms.CharField(
-        label="Contraseña", min_length=8, max_length=64, strip=False,
-        validators=[
-            RegexValidator(r"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).+$", MSG_PASSWORD),
-            validar_password,
-        ],
+        label="Contraseña", min_length=10, max_length=64, strip=False,
+        validators=[validar_password],
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password", "maxlength": 64}),
     )
-    confirm_password = forms.CharField(label="Confirmar contraseña", strip=False, required=False)
+    confirm_password = forms.CharField(
+        label="Confirmar contraseña", min_length=10, max_length=64, strip=False,
+        required=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password", "maxlength": 64}),
+    )
     rol = forms.ChoiceField(
         label="Rol", choices=ROLES_REGISTRABLES,
         error_messages={
@@ -91,6 +106,12 @@ class RegistroForm(forms.ModelForm):
         label="Oficio", required=False,
         choices=[("", "Selecciona tu oficio")] + [(o, o) for o in OFICIOS],
     )
+    tipo_documento = forms.ChoiceField(
+        label="Tipo de documento",
+        required=False,
+        choices=TipoDocumento.OPCIONES,
+        initial=TipoDocumento.CC,
+    )
     tipo_aliado = forms.ChoiceField(
         label="Tipo de aliado", required=False,
         choices=[("", "Selecciona un tipo")] + [(t, t) for t in TIPOS_ALIADO],
@@ -104,17 +125,35 @@ class RegistroForm(forms.ModelForm):
         fields = [
             "nombre", "correo", "rol", "telefono", "localidad", "barrio",
             "oficio", "anios_experiencia", "tarifa_hora", "cuenta_bancaria", "bio",
-            "foto_perfil", "numero_documento", "documento", "selfie",
+            "foto_perfil", "tipo_documento", "numero_documento", "documento", "selfie",
             "razon_social", "nit", "tipo_aliado", "direccion_negocio", "documento_legal",
             "acepta_terminos", "acepta_datos",
         ]
         labels = {
             "telefono": "Teléfono", "barrio": "Barrio", "tarifa_hora": "Tarifa por hora",
             "cuenta_bancaria": "Datos para recibir pagos", "bio": "Descripción",
-            "foto_perfil": "Foto de perfil", "numero_documento": "Número de documento",
+            "foto_perfil": "Foto de perfil",
+            "tipo_documento": "Tipo de documento",
+            "numero_documento": "Número de documento",
             "documento": "Foto del documento", "selfie": "Selfie de verificación",
             "razon_social": "Razón social", "nit": "NIT",
             "direccion_negocio": "Dirección del negocio", "documento_legal": "Documento legal",
+        }
+        widgets = {
+            "tipo_documento": forms.Select(attrs={"autocomplete": "off"}),
+            "numero_documento": forms.TextInput(attrs={
+                "inputmode": "numeric", "autocomplete": "off", "maxlength": 15,
+            }),
+            "telefono": forms.TextInput(attrs={
+                "inputmode": "numeric", "autocomplete": "tel", "maxlength": 10,
+            }),
+            "nit": forms.TextInput(attrs={
+                "inputmode": "numeric", "autocomplete": "off", "maxlength": 10,
+            }),
+            "barrio": forms.TextInput(attrs={"autocomplete": "address-line2", "maxlength": 100}),
+            "direccion_negocio": forms.TextInput(attrs={
+                "autocomplete": "street-address", "maxlength": 120,
+            }),
         }
 
     # ---- Archivos: extensión, tipo MIME y contenido real ----
@@ -139,8 +178,11 @@ class RegistroForm(forms.ModelForm):
         return self._validar("documento_legal")
 
     # ---- Datos ya en uso ----
+    def clean_nombre(self):
+        return limpiar_nombre(self.cleaned_data["nombre"])
+
     def clean_correo(self):
-        correo = self.cleaned_data["correo"].strip().lower()
+        correo = limpiar_correo(self.cleaned_data["correo"])
         if Usuario.objects.filter(correo__iexact=correo).exists():
             # Mensaje neutro: no se confirma si la cuenta existe o no.
             raise ValidationError(
@@ -151,9 +193,25 @@ class RegistroForm(forms.ModelForm):
 
     def clean_telefono(self):
         telefono = self.cleaned_data.get("telefono") or None
-        if telefono and Usuario.objects.filter(telefono=telefono).exists():
-            raise ValidationError("No pudimos usar este teléfono. Revisa el número o usa otro.")
+        if telefono:
+            telefono = limpiar_telefono(telefono)
+            if Usuario.objects.filter(telefono=telefono).exists():
+                raise ValidationError(
+                    "No pudimos usar este teléfono. Revisa el número o usa otro."
+                )
         return telefono
+
+    def clean_nit(self):
+        nit = self.cleaned_data.get("nit") or None
+        if nit:
+            nit = limpiar_nit(nit)
+            # Solo el aliado comercial conserva el NIT; para otros roles se descarta.
+            if (
+                self.data.get("rol") == Rol.ALIADO_COMERCIAL
+                and Usuario.objects.filter(nit=nit).exists()
+            ):
+                raise ValidationError("No pudimos usar este NIT. Revisa el dato o usa otro.")
+        return nit
 
     def _obligatorio(self, datos, campo, mensaje):
         valor = datos.get(campo)
@@ -164,6 +222,12 @@ class RegistroForm(forms.ModelForm):
     def clean(self):
         datos = super().clean()
         rol = datos.get("rol")
+
+        # El tipo de documento tiene un valor por defecto (cédula). Si el
+        # formulario antiguo no lo envía, se asume CC; si llega un valor
+        # manipulado, ChoiceField ya lo rechaza.
+        if not self.data.get("tipo_documento"):
+            datos["tipo_documento"] = TipoDocumento.CC
 
         pw, confirmar = datos.get("password"), datos.get("confirm_password")
         if "password" in datos:
@@ -197,11 +261,6 @@ class RegistroForm(forms.ModelForm):
             self._obligatorio(datos, "direccion_negocio", "La dirección del negocio es obligatoria")
             self._obligatorio(datos, "documento_legal",
                               "Debes subir el documento legal del negocio (RUT o cámara de comercio)")
-            nit = datos.get("nit")
-            if nit and Usuario.objects.filter(nit=nit).exists():
-                self.add_error(
-                    "nit", "No pudimos usar este NIT. Revisa el dato o usa otro."
-                )
             for campo in ("oficio", "anios_experiencia", "tarifa_hora", "cuenta_bancaria",
                           "numero_documento", "documento", "selfie"):
                 datos[campo] = None
@@ -243,7 +302,7 @@ class RecuperarPasswordForm(forms.Form):
     )
 
     def clean_correo(self):
-        return self.cleaned_data["correo"].strip().lower()
+        return limpiar_correo(self.cleaned_data["correo"])
 
 
 class RestablecerPasswordForm(forms.Form):
@@ -252,16 +311,18 @@ class RestablecerPasswordForm(forms.Form):
     token = forms.CharField(widget=forms.HiddenInput)
     password = forms.CharField(
         label="Nueva contraseña",
-        min_length=8,
+        min_length=10,
         max_length=64,
         strip=False,
-        validators=[RegexValidator(PATRON_PASSWORD, MSG_PASSWORD), validar_password],
-        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+        validators=[validar_password],
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password", "maxlength": 64}),
     )
     confirmar_password = forms.CharField(
         label="Confirmar contraseña",
+        min_length=10,
+        max_length=64,
         strip=False,
-        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password", "maxlength": 64}),
     )
 
     def clean(self):
@@ -287,16 +348,18 @@ class CambiarPasswordForm(forms.Form):
     )
     password_nueva = forms.CharField(
         label="Nueva contraseña",
-        min_length=8,
+        min_length=10,
         max_length=64,
         strip=False,
-        validators=[RegexValidator(PATRON_PASSWORD, MSG_PASSWORD), validar_password],
-        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+        validators=[validar_password],
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password", "maxlength": 64}),
     )
     confirmar_password = forms.CharField(
         label="Confirmar contraseña",
+        min_length=10,
+        max_length=64,
         strip=False,
-        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password", "maxlength": 64}),
     )
 
     def __init__(self, *args, usuario=None, forzado=False, **kwargs):
@@ -337,9 +400,22 @@ class PerfilForm(forms.ModelForm):
             "localidad": "Localidad",
             "barrio": "Barrio",
         }
+        widgets = {
+            "nombre": forms.TextInput(attrs={
+                "autocomplete": "name", "maxlength": 60, "minlength": 2,
+            }),
+            "correo": forms.EmailInput(attrs={"autocomplete": "email", "maxlength": 254}),
+            "telefono": forms.TextInput(attrs={
+                "inputmode": "numeric", "autocomplete": "tel", "maxlength": 10,
+            }),
+            "barrio": forms.TextInput(attrs={"autocomplete": "address-line2", "maxlength": 100}),
+        }
+
+    def clean_nombre(self):
+        return limpiar_nombre(self.cleaned_data["nombre"])
 
     def clean_correo(self):
-        correo = self.cleaned_data["correo"].strip().lower()
+        correo = limpiar_correo(self.cleaned_data["correo"])
         repetido = Usuario.objects.filter(correo__iexact=correo).exclude(pk=self.instance.pk)
         if repetido.exists():
             raise ValidationError("Este correo ya está registrado con otra cuenta.")
@@ -349,10 +425,17 @@ class PerfilForm(forms.ModelForm):
         telefono = (self.cleaned_data.get("telefono") or "").strip()
         if not telefono:
             return None
+        telefono = limpiar_telefono(telefono)
         repetido = Usuario.objects.filter(telefono=telefono).exclude(pk=self.instance.pk)
         if repetido.exists():
             raise ValidationError("Este teléfono ya está registrado con otra cuenta.")
         return telefono
+
+    def clean_localidad(self):
+        localidad = (self.cleaned_data.get("localidad") or "").strip()
+        if localidad and localidad not in set(LOCALIDADES):
+            raise ValidationError("Selecciona una localidad válida.")
+        return localidad
 
 
 class CoberturaForm(forms.ModelForm):

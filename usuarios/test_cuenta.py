@@ -13,8 +13,8 @@ from . import servicios
 from .models import CoberturaTrabajador, EstadoVerificacion, Rol, TokenRecuperacion, Usuario
 from .politicas import validar_password
 
-PASSWORD = "Clave1234"
-PASSWORD_NUEVA = "NuevaClave99"
+PASSWORD = "Clave1234!"
+PASSWORD_NUEVA = "NuevaClave99!"
 
 
 class BaseCuentaTests(TestCase):
@@ -38,11 +38,11 @@ class BaseCuentaTests(TestCase):
 class ValidacionPasswordTests(TestCase):
     def test_rechaza_una_contrasena_comun(self):
         with self.assertRaisesMessage(ValidationError, "demasiado común"):
-            validar_password("iloveyou")
+            validar_password("Password1!")
 
     def test_acepta_una_contrasena_fuerte(self):
         # No lanza: la política propia también la aceptaría.
-        validar_password("CambellSegura123")
+        validar_password("CambellSegura123!")
 
 
 class RecuperarPasswordTests(BaseCuentaTests):

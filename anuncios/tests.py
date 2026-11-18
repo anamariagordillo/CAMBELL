@@ -10,7 +10,7 @@ from usuarios.models import EstadoVerificacion, Rol, Usuario
 
 from .models import Anuncio
 
-PASSWORD = "Clave1234"
+PASSWORD = "Clave1234!"
 MEDIA_TEMPORAL = tempfile.mkdtemp()
 
 

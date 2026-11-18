@@ -1,8 +1,11 @@
 """Cierre del servicio: finalizar (trabajador), calificar y ver el perfil (cliente)."""
 from django.contrib import messages
+from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
+
+from config.validadores import limpiar_texto
 
 from pagos.models import Suscripcion
 from usuarios.models import Rol
@@ -47,7 +50,14 @@ def calificar(request, solicitud_id):
     except ValueError:
         puntuacion = None  # el servicio responde "La calificación debe estar entre 1 y 5"
 
-    comentario = (request.POST.get("comentario") or "").strip()[:500]
+    try:
+        comentario = limpiar_texto(
+            request.POST.get("comentario") or "", maximo=500
+        )
+    except ValidationError as error:
+        messages.error(request, " ".join(error.messages))
+        return redirect("solicitudes:mis_solicitudes")
+
     try:
         servicios.calificar(solicitud_id, puntuacion, comentario, request.user)
         messages.success(request, "Gracias por calificar el servicio.")

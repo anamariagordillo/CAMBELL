@@ -3,6 +3,8 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.forms import ReadOnlyPasswordHashField
 
+from config.validadores import limpiar_password
+
 from .models import CoberturaTrabajador, DocumentoVersion, TokenRecuperacion, Usuario
 
 
@@ -13,6 +15,9 @@ class UsuarioCreationForm(forms.ModelForm):
     class Meta:
         model = Usuario
         fields = ("correo", "nombre", "rol")
+
+    def clean_password1(self):
+        return limpiar_password(self.cleaned_data.get("password1"))
 
     def clean_password2(self):
         p1, p2 = self.cleaned_data.get("password1"), self.cleaned_data.get("password2")
@@ -47,6 +52,7 @@ class UsuarioChangeForm(forms.ModelForm):
             "localidad",
             "barrio",
             "estado_verificacion",
+            "tipo_documento",
             "numero_documento",
             "documento",
             "selfie",
@@ -75,7 +81,7 @@ class UsuarioAdmin(BaseUserAdmin):
         (None, {"fields": ("correo", "password")}),
         ("Datos personales", {"fields": ("nombre", "rol", "telefono", "localidad", "barrio")}),
         ("Verificación de identidad", {"fields": (
-            "estado_verificacion", "numero_documento", "documento", "selfie",
+            "estado_verificacion", "tipo_documento", "numero_documento", "documento", "selfie",
             "fecha_vencimiento_documento", "antecedentes", "fecha_consulta_antecedentes",
         )}),
         ("Reputación", {"fields": ("calificacion_promedio", "total_calificaciones")}),

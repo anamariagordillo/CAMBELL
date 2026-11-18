@@ -151,11 +151,9 @@ class DireccionTests(SimpleTestCase):
 
 
 class TextoTests(SimpleTestCase):
-    def test_texto_elimina_html(self):
-        self.assertEqual(
-            v.limpiar_texto("<script>alert(1)</script>Hola", maximo=100),
-            "alert(1)Hola",
-        )
+    def test_texto_con_html_se_rechaza(self):
+        with self.assertRaises(ValidationError):
+            v.limpiar_texto("<script>alert(1)</script>Hola", maximo=100)
 
     def test_texto_rechaza_etiqueta_sin_cerrar(self):
         with self.assertRaises(ValidationError):

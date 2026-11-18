@@ -1,8 +1,10 @@
 import os
 from getpass import getpass
 
+from django.core.exceptions import ValidationError
 from django.core.management.base import BaseCommand, CommandError
 
+from config.validadores import limpiar_password
 from usuarios.models import Usuario
 
 
@@ -25,8 +27,12 @@ class Command(BaseCommand):
             password = getpass("Contraseña para el administrador: ")
             if password != getpass("Repite la contraseña: "):
                 raise CommandError("Las contraseñas no coinciden.")
-        if len(password) < 8:
-            raise CommandError("La contraseña debe tener al menos 8 caracteres.")
+        if len(password) < 10:
+            raise CommandError("La contraseña debe tener al menos 10 caracteres.")
+        try:
+            limpiar_password(password)
+        except ValidationError as error:
+            raise CommandError(" ".join(error.messages))
 
         Usuario.objects.create_superuser(correo=correo, password=password, nombre=opciones["nombre"])
         self.stdout.write(self.style.SUCCESS(f"Administrador creado: {correo}"))

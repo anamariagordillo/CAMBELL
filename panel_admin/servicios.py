@@ -2,14 +2,13 @@
 
 Equivale a las partes de UsuarioService.java y AdminService.java que usa AdminController.
 """
-import re
 from datetime import datetime, time, timedelta
 
 from django.core.exceptions import ValidationError
-from django.core.validators import validate_email
 from django.db.models import Q
 from django.utils import timezone
 
+from config.validadores import limpiar_correo, limpiar_nombre, limpiar_telefono
 from mensajeria.servicios import crear_notificacion
 from pagos.models import Pago
 from seguridad.models import ReporteSeguridad
@@ -115,20 +114,28 @@ def actualizar_usuario(usuario_id, administrador, nombre, correo, telefono, rol)
     usuario = _buscar(usuario_id)
 
     nombre = (nombre or "").strip()
-    correo = (correo or "").strip().lower()
+    correo = (correo or "").strip()
     telefono = (telefono or "").strip()
+
+    if nombre:
+        try:
+            nombre = limpiar_nombre(nombre)
+        except ValidationError as error:
+            raise ErrorAdmin(" ".join(error.messages))
 
     if correo:
         try:
-            validate_email(correo)
-        except ValidationError:
-            raise ErrorAdmin("El correo no es válido.")
+            correo = limpiar_correo(correo)
+        except ValidationError as error:
+            raise ErrorAdmin(" ".join(error.messages))
         if Usuario.objects.filter(correo__iexact=correo).exclude(pk=usuario.pk).exists():
             raise ErrorAdmin("Ya existe un usuario con ese correo.")
 
     if telefono:
-        if not re.fullmatch(r"[0-9]{7,15}", telefono):
-            raise ErrorAdmin("El teléfono debe tener solo números (7 a 15 dígitos).")
+        try:
+            telefono = limpiar_telefono(telefono)
+        except ValidationError as error:
+            raise ErrorAdmin(" ".join(error.messages))
         if Usuario.objects.filter(telefono=telefono).exclude(pk=usuario.pk).exists():
             raise ErrorAdmin("Ya existe un usuario con ese teléfono.")
 
@@ -139,7 +146,7 @@ def actualizar_usuario(usuario_id, administrador, nombre, correo, telefono, rol)
             raise ErrorAdmin("No puedes cambiar tu propio rol.")
 
     if nombre:
-        usuario.nombre = nombre[:100]
+        usuario.nombre = nombre
     if correo:
         usuario.correo = correo
     if telefono:

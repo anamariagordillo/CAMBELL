@@ -79,14 +79,12 @@ def _sin_control(texto, permitir_saltos=True):
 
 
 def limpiar_html(texto):
-    """Elimina etiquetas HTML y rechaza restos sospechosos.
+    """Rechaza cualquier etiqueta o resto de HTML.
 
-    No se usa una librería externa: las etiquetas se quitan con una expresión
-    regular conservadora y, si después queda un ``<`` o ``>`` suelto, se
-    rechaza el texto. Así ``<script>alert(1)</script>`` se guarda como
-    ``alert(1)`` y nunca se interpreta como HTML.
+    No se intenta adivinar qué etiqueta es "peligrosa": si el texto trae ``<``
+    o ``>`` se rechaza completo. Así ``<script>alert(1)</script>`` nunca llega
+    a guardarse ni a mostrarse, y tampoco quedan fragmentos a medio limpiar.
     """
-    texto = re.sub(r"<[^>]*>", "", texto)
     if "<" in texto or ">" in texto:
         raise ValidationError("El texto no puede contener etiquetas HTML.")
     return texto
@@ -243,6 +241,15 @@ def limpiar_documento(tipo, numero):
 
 def validar_documento(tipo, numero):
     limpiar_documento(tipo, numero)
+
+
+def validar_documento_generico(valor):
+    """Validador de modelo: deja pasar CC/CE/PA y el formulario afina por tipo."""
+    texto = _texto(valor).strip().upper()
+    if not re.fullmatch(r"[A-Z0-9]{6,15}", texto):
+        raise ValidationError(
+            "El documento debe tener entre 6 y 15 letras o números, sin espacios."
+        )
 
 
 def digito_verificacion_nit(base):

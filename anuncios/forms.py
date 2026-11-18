@@ -2,6 +2,7 @@
 from django import forms
 from django.core.exceptions import ValidationError
 
+from config.validadores import limpiar_texto
 from .models import Anuncio
 from usuarios.validadores import validar_archivo
 
@@ -22,13 +23,13 @@ class AnuncioForm(forms.ModelForm):
         titulo = (self.cleaned_data.get("titulo") or "").strip()
         if not titulo:
             raise ValidationError("El título es obligatorio.")
-        return titulo
+        return limpiar_texto(titulo, maximo=200, minimo=2)
 
     def clean_descripcion(self):
         descripcion = (self.cleaned_data.get("descripcion") or "").strip()
         if not descripcion:
             raise ValidationError("La descripción es obligatoria.")
-        return descripcion
+        return limpiar_texto(descripcion, maximo=1000, minimo=2)
 
     def clean_imagen(self):
         imagen = self.cleaned_data.get("imagen")

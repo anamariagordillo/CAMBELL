@@ -1,8 +1,10 @@
 """Pantallas y acciones del trabajador (disponibles, aceptar, rechazar, mis trabajos)."""
 from django.contrib import messages
+from django.core.exceptions import ValidationError
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
+from config.validadores import limpiar_texto
 from usuarios.localidades import localidades_para_mapa, nombres_localidades
 from usuarios.models import EstadoVerificacion, Rol
 from usuarios.permisos import rol_requerido
@@ -74,6 +76,11 @@ def rechazar(request, solicitud_id):
     motivo = (request.POST.get("motivo") or "").strip()
     if not motivo:
         messages.error(request, "Debes indicar el motivo del rechazo.")
+        return redirect("solicitudes:disponibles")
+    try:
+        motivo = limpiar_texto(motivo, maximo=500, minimo=5)
+    except ValidationError as error:
+        messages.error(request, " ".join(error.messages))
         return redirect("solicitudes:disponibles")
     try:
         servicios.rechazar(solicitud_id, motivo, request.user)

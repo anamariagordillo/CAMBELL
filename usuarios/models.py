@@ -1,15 +1,39 @@
 import hashlib
 import os
 from datetime import time
+from functools import partial
+from decimal import Decimal
 
 from django.contrib.auth.models import AbstractBaseUser, BaseUserManager, PermissionsMixin
 from django.core.exceptions import ValidationError
-from django.core.validators import MaxValueValidator, MinValueValidator, RegexValidator
+from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import Q
 from django.db.models.signals import post_delete
 from django.dispatch import receiver
 from django.utils import timezone
+
+from config.validadores import (
+    TARIFA_MAX,
+    TipoDocumento,
+    limpiar_barrio,
+    limpiar_correo,
+    limpiar_direccion,
+    limpiar_documento,
+    limpiar_nit,
+    limpiar_nombre,
+    limpiar_telefono,
+    limpiar_texto,
+    validar_barrio,
+    validar_correo,
+    validar_direccion,
+    validar_documento_generico,
+    validar_nit,
+    validar_nombre,
+    validar_opcion,
+    validar_telefono,
+    validar_texto_libre,
+)
 
 from .validadores import validar_extension
 
@@ -27,23 +51,13 @@ class EstadoVerificacion(models.TextChoices):
     RECHAZADO = "RECHAZADO", "Rechazado"
 
 
-validar_nit = RegexValidator(r"^[0-9]{6,15}$", "El NIT debe tener solo números (6 a 15 dígitos)")
-
-validar_documento = RegexValidator(
-    r"^[0-9]{6,15}$", "El documento debe tener solo números (6 a 15 dígitos)"
-)
-validar_telefono = RegexValidator(
-    r"^[0-9]{7,15}$", "El teléfono debe tener solo números (7 a 15 dígitos)"
-)
-
-
 class UsuarioManager(BaseUserManager):
     use_in_migrations = True
 
     def _crear(self, correo, password, **extra):
         if not correo:
             raise ValueError("El correo es obligatorio")
-        correo = self.normalize_email(correo)
+        correo = self.normalize_email(correo.strip().lower())
         usuario = self.model(correo=correo, **extra)
         usuario.set_password(password)
         usuario.save(using=self._db)
@@ -61,20 +75,32 @@ class UsuarioManager(BaseUserManager):
 
 
 class Usuario(AbstractBaseUser, PermissionsMixin):
-    nombre = models.CharField(max_length=100)
-    correo = models.EmailField(unique=True)
+    nombre = models.CharField(max_length=60, validators=[validar_nombre])
+    correo = models.EmailField(unique=True, validators=[validar_correo])
     rol = models.CharField(max_length=20, choices=Rol.choices)
 
     estado_verificacion = models.CharField(
         max_length=20, choices=EstadoVerificacion.choices, default=EstadoVerificacion.PENDIENTE
     )
     motivo_verificacion = models.CharField(max_length=500, blank=True)
-    calificacion_promedio = models.FloatField(default=0.0)
+    calificacion_promedio = models.FloatField(
+        default=0.0,
+        validators=[MinValueValidator(0), MaxValueValidator(5)],
+    )
     total_calificaciones = models.PositiveIntegerField(default=0)
 
     # Verificacion de identidad (trabajadores)
+    tipo_documento = models.CharField(
+        max_length=2,
+        choices=TipoDocumento.OPCIONES,
+        default=TipoDocumento.CC,
+    )
     numero_documento = models.CharField(
-        max_length=15, unique=True, null=True, blank=True, validators=[validar_documento]
+        max_length=15,
+        unique=True,
+        null=True,
+        blank=True,
+        validators=[validar_documento_generico],
     )
     documento = models.FileField(
         upload_to="documentos/", null=True, blank=True, validators=[validar_extension]
@@ -83,31 +109,61 @@ class Usuario(AbstractBaseUser, PermissionsMixin):
         upload_to="selfies/", null=True, blank=True, validators=[validar_extension]
     )
     fecha_vencimiento_documento = models.DateField(null=True, blank=True)
-    antecedentes = models.TextField(max_length=2000, blank=True)
+    antecedentes = models.TextField(
+        max_length=2000,
+        blank=True,
+        validators=[partial(validar_texto_libre, maximo=2000)],
+    )
     fecha_consulta_antecedentes = models.DateTimeField(null=True, blank=True)
 
     # Contacto y ubicacion (clientes y aliados)
     telefono = models.CharField(
-        max_length=15, unique=True, null=True, blank=True, validators=[validar_telefono]
+        max_length=10, unique=True, null=True, blank=True, validators=[validar_telefono]
     )
     localidad = models.CharField(max_length=100, blank=True)
-    barrio = models.CharField(max_length=100, blank=True)
+    barrio = models.CharField(max_length=100, blank=True, validators=[validar_barrio])
 
     # Perfil del trabajador
     oficio = models.CharField(max_length=100, null=True, blank=True)
-    anios_experiencia = models.PositiveSmallIntegerField(null=True, blank=True)
-    tarifa_hora = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    anios_experiencia = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(0), MaxValueValidator(60)],
+    )
+    tarifa_hora = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        validators=[MinValueValidator(Decimal("0")), MaxValueValidator(TARIFA_MAX)],
+    )
     cuenta_bancaria = models.CharField(max_length=255, null=True, blank=True)
-    bio = models.TextField(max_length=2000, blank=True)
+    bio = models.TextField(
+        max_length=2000,
+        blank=True,
+        validators=[partial(validar_texto_libre, maximo=2000)],
+    )
     foto_perfil = models.FileField(
         upload_to="perfiles/", null=True, blank=True, validators=[validar_extension]
     )
 
     # Aliado comercial
-    razon_social = models.CharField(max_length=200, null=True, blank=True)
-    nit = models.CharField(max_length=15, unique=True, null=True, blank=True, validators=[validar_nit])
+    razon_social = models.CharField(
+        max_length=200,
+        null=True,
+        blank=True,
+        validators=[partial(validar_texto_libre, maximo=200)],
+    )
+    nit = models.CharField(
+        max_length=10, unique=True, null=True, blank=True, validators=[validar_nit]
+    )
     tipo_aliado = models.CharField(max_length=100, null=True, blank=True)
-    direccion_negocio = models.CharField(max_length=255, null=True, blank=True)
+    direccion_negocio = models.CharField(
+        max_length=120,
+        null=True,
+        blank=True,
+        validators=[validar_direccion],
+    )
     documento_legal = models.FileField(
         upload_to="legales/", null=True, blank=True, validators=[validar_extension]
     )
@@ -161,6 +217,100 @@ class Usuario(AbstractBaseUser, PermissionsMixin):
     def bloqueo_temporal_activo(self):
         """True mientras dure el castigo por escribir mal la contrasena varias veces."""
         return bool(self.bloqueado_hasta and self.bloqueado_hasta > timezone.now())
+
+    def clean(self):
+        """Normaliza y valida los datos del usuario en el servidor.
+
+        Los formularios y el panel de administracion llaman a este metodo a
+        traves de ``full_clean()``. No se confia en lo que llega del navegador:
+        aunque alguien cambie el HTML, aqui se vuelve a comprobar todo.
+        """
+        super().clean()
+        errores = {}
+
+        try:
+            self.nombre = limpiar_nombre(self.nombre)
+        except ValidationError as error:
+            errores["nombre"] = error.messages
+
+        try:
+            self.correo = limpiar_correo(self.correo)
+        except ValidationError as error:
+            errores["correo"] = error.messages
+
+        try:
+            validar_opcion(self.rol, set(Rol.values))
+        except ValidationError as error:
+            errores["rol"] = error.messages
+
+        tipo = (self.tipo_documento or "").strip().upper()
+        try:
+            validar_opcion(tipo, set(TipoDocumento.VALORES))
+            self.tipo_documento = tipo
+        except ValidationError as error:
+            errores["tipo_documento"] = error.messages
+            tipo = None
+
+        if self.numero_documento:
+            try:
+                self.numero_documento = limpiar_documento(
+                    tipo or TipoDocumento.CC, self.numero_documento
+                )
+            except ValidationError as error:
+                errores["numero_documento"] = error.messages
+
+        if self.telefono:
+            try:
+                self.telefono = limpiar_telefono(self.telefono)
+            except ValidationError as error:
+                errores["telefono"] = error.messages
+
+        if self.barrio:
+            try:
+                self.barrio = limpiar_barrio(self.barrio)
+            except ValidationError as error:
+                errores["barrio"] = error.messages
+
+        if self.nit:
+            try:
+                self.nit = limpiar_nit(self.nit)
+            except ValidationError as error:
+                errores["nit"] = error.messages
+
+        if self.direccion_negocio:
+            try:
+                self.direccion_negocio = limpiar_direccion(self.direccion_negocio)
+            except ValidationError as error:
+                errores["direccion_negocio"] = error.messages
+
+        for campo, maximo in (
+            ("razon_social", 200),
+            ("bio", 2000),
+            ("antecedentes", 2000),
+        ):
+            valor = getattr(self, campo)
+            if valor:
+                try:
+                    setattr(self, campo, limpiar_texto(valor, maximo=maximo))
+                except ValidationError as error:
+                    errores[campo] = error.messages
+
+        if self.tarifa_hora is not None:
+            if self.tarifa_hora < 0:
+                errores["tarifa_hora"] = ["La tarifa no puede ser negativa."]
+            elif self.tarifa_hora > TARIFA_MAX:
+                errores["tarifa_hora"] = [
+                    f"La tarifa no puede superar {TARIFA_MAX}."
+                ]
+
+        if self.calificacion_promedio is not None:
+            if not (0 <= self.calificacion_promedio <= 5):
+                errores["calificacion_promedio"] = [
+                    "La calificación debe estar entre 0 y 5."
+                ]
+
+        if errores:
+            raise ValidationError(errores)
 
     def minutos_de_bloqueo(self):
         """Minutos que le faltan al bloqueo temporal (para el mensaje al usuario)."""

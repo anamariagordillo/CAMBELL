@@ -15,7 +15,7 @@ class SeedTests(TestCase):
         admin = Usuario.objects.get(correo="admin@cambell.com")
 
         # El administrador cambió su contraseña y quedó bloqueado.
-        admin.set_password("NuevaClave123")
+        admin.set_password("NuevaClave123!")
         admin.bloqueado = True
         admin.save()
         admin.refresh_from_db()
@@ -23,8 +23,8 @@ class SeedTests(TestCase):
         call_command("seed", stdout=StringIO())
         admin.refresh_from_db()
 
-        self.assertTrue(admin.check_password("NuevaClave123"))
-        self.assertFalse(admin.check_password("Admin1234"))
+        self.assertTrue(admin.check_password("NuevaClave123!"))
+        self.assertFalse(admin.check_password("Admin1234!"))
         self.assertTrue(admin.bloqueado)
 
     @override_settings(DEBUG=True)
@@ -36,10 +36,10 @@ class SeedTests(TestCase):
         texto = salida.getvalue()
         self.assertIn("admin@cambell.com", texto)
         for password in (
-            "Admin1234",
-            "Cliente1234",
-            "Trabajador1234",
-            "Aliado1234",
+            "Admin1234!",
+            "Cliente1234!",
+            "Trabajador1234!",
+            "Aliado1234!",
         ):
             self.assertNotIn(password, texto)
 

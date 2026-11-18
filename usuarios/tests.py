@@ -10,7 +10,7 @@ from .localidades import LOCALIDADES
 from .models import EstadoVerificacion, Rol, Usuario
 from .permisos import rol_requerido
 
-PASSWORD = "Clave1234"
+PASSWORD = "Clave1234!"
 MEDIA_TEMPORAL = tempfile.mkdtemp()
 
 
@@ -58,7 +58,7 @@ class RegistroTests(TestCase):
     def datos_aliado(self, **extra):
         return self.base(**{
             "nombre": "Ferre Sur", "correo": "ferre@example.com", "rol": "ALIADO_COMERCIAL",
-            "razon_social": "Ferretería Sur SAS", "nit": "900123456", "tipo_aliado": "Ferretería",
+            "razon_social": "Ferretería Sur SAS", "nit": "9001234566", "tipo_aliado": "Ferretería",
             "telefono": "3205550000", "direccion_negocio": "Calle 1 # 2-3",
             "documento_legal": SimpleUploadedFile("rut.pdf", b"%PDF-1.4 demo", content_type="application/pdf"),
             **extra,
@@ -103,7 +103,7 @@ class RegistroTests(TestCase):
 
     def test_contrasenas_distintas(self):
         r = self.client.post(
-            reverse("usuarios:registro"), self.datos_cliente(confirm_password="Otra12345")
+            reverse("usuarios:registro"), self.datos_cliente(confirm_password="Otra12345!")
         )
         self.assertIn("confirm_password", r.context["form"].errors)
 
@@ -158,7 +158,7 @@ class RegistroTests(TestCase):
         self.assertRedirects(r, reverse("usuarios:login"))
         u = Usuario.objects.get(correo="ferre@example.com")
         self.assertEqual(u.estado_verificacion, EstadoVerificacion.APROBADO)
-        self.assertEqual(u.nit, "900123456")
+        self.assertEqual(u.nit, "9001234566")
         self.assertIsNone(u.numero_documento)
 
     def test_aliado_exige_datos_del_negocio(self):

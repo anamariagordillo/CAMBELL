@@ -340,11 +340,11 @@ class EditarUsuarioTests(AdminBase):
         r = self.editar(self.cliente, telefono="3003334444")
         self.assertIn("Ya existe un usuario con ese teléfono.", mensajes(r))
         r = self.editar(self.cliente, telefono="12ab")
-        self.assertIn("El teléfono debe tener solo números (7 a 15 dígitos).", mensajes(r))
+        self.assertIn("El teléfono solo puede contener números.", mensajes(r))
 
     def test_correo_invalido_y_rol_invalido(self):
         r = self.editar(self.cliente, correo="no-es-un-correo")
-        self.assertIn("El correo no es válido.", mensajes(r))
+        self.assertIn("Ingresa un correo válido, por ejemplo nombre@dominio.com.", mensajes(r))
         r = self.editar(self.cliente, rol="SUPERMAN")
         self.assertIn("El rol no es válido.", mensajes(r))
 

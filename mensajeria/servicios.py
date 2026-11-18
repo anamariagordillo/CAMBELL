@@ -5,8 +5,10 @@ viven aquí (y no en las vistas) para poder probarlas por separado.
 """
 import logging
 
+from django.core.exceptions import ValidationError
 from django.db.models import Q
 
+from config.validadores import limpiar_texto
 from .models import Mensaje, Notificacion
 
 logger = logging.getLogger(__name__)
@@ -143,8 +145,10 @@ def enviar_mensaje(solicitud, emisor, contenido):
     contenido = (contenido or "").strip()
     if not contenido:
         raise ErrorMensajeria("Escribe un mensaje antes de enviarlo.")
-    if len(contenido) > 2000:
-        raise ErrorMensajeria("El mensaje no puede superar los 2000 caracteres.")
+    try:
+        contenido = limpiar_texto(contenido, maximo=2000)
+    except ValidationError as error:
+        raise ErrorMensajeria(" ".join(error.messages))
 
     mensaje = Mensaje.objects.create(
         solicitud=solicitud, emisor=emisor, contenido=contenido

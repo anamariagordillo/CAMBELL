@@ -1,17 +1,19 @@
-Django>=5.2
-python-dotenv>=1.0
+# Versiones fijas: las mismas que se probaron y auditaron (pip-audit).
+# Al actualizar una dependencia, correr la suite y `pip-audit -r requirements.txt`.
+Django==6.1.3
+python-dotenv==1.2.4
 # Reportes de ingresos y estadísticas (Excel y PDF)
-openpyxl>=3.1
-reportlab>=4.0
+openpyxl==3.1.5
+reportlab==5.1.0
 # Lectura y validación real de imágenes subidas (firma, tipo y dimensiones)
-Pillow>=11.0
+Pillow==13.0.0
 # Motor de recomendación (Fase 2): regresión logística y guardado del modelo
-scikit-learn>=1.5
-joblib>=1.4
+scikit-learn==1.9.1
+joblib==1.6.0
 # Cifrado AES-GCM de documentos y selfies
-cryptography>=43
+cryptography==50.0.2
 # Push FCM (opcional). Sin este paquete las notificaciones push quedan apagadas.
-firebase-admin>=6.5
+firebase-admin==7.8.0
 # Solo si usas MySQL/MariaDB (DB_ENGINE=mysql en .env). En Mac suele requerir:
 #   brew install mysql-client pkg-config
-# mysqlclient>=2.2
+# mysqlclient  (fijar con == la versión que se instale)

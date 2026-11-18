@@ -166,6 +166,8 @@ USE_TZ = True
 # --- Archivos estaticos y subidos -------------------------------------------
 STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
+# Destino de `collectstatic` en producción (ya está en .gitignore).
+STATIC_ROOT = BASE_DIR / "staticfiles"
 
 # Documentos y selfies de los trabajadores. A diferencia de la version Java
 # (donde /uploads/** era publico), aqui NO se sirven por URL publica.

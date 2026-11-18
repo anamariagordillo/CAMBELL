@@ -35,6 +35,14 @@ def leer_settings(impresion, **variables):
     return resultado.stdout.strip()
 
 
+class StaticRootTests(SimpleTestCase):
+    def test_static_root_esta_configurado(self):
+        from django.conf import settings
+
+        self.assertTrue(settings.STATIC_ROOT)
+        self.assertNotIn(settings.STATIC_ROOT, settings.STATICFILES_DIRS)
+
+
 class EscaparXmlTests(SimpleTestCase):
     def test_escapa_los_caracteres_de_xml(self):
         from config.exportacion import escapar_xml

@@ -8,6 +8,7 @@ from django.contrib import messages
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.http import content_disposition_header
 from django.views.decorators.http import require_POST
 
 from anuncios import servicios as servicios_anuncios
@@ -70,6 +71,12 @@ def imagen(request, usuario_id):
     respuesta = FileResponse(contenido, content_type=tipo_mime)
     respuesta["Cache-Control"] = "private, no-store"
     respuesta["X-Content-Type-Options"] = "nosniff"
+    # El nombre puede venir del archivo original: se arma una cabecera segura
+    # (sin comillas ni saltos de línea) y se muestra en línea para revisarlo.
+    respuesta["Content-Disposition"] = content_disposition_header(
+        as_attachment=False, filename=archivo.name.rsplit("/", 1)[-1]
+    )
+    respuesta["Cross-Origin-Resource-Policy"] = "same-origin"
     return respuesta
 
 

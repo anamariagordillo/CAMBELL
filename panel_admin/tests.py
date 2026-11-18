@@ -165,7 +165,21 @@ class ImagenTests(AdminBase):
         self.assertEqual(r["Content-Type"], "image/png")
         self.assertEqual(b"".join(r.streaming_content), PNG)
         self.assertEqual(r["Cache-Control"], "private, no-store")
+        self.assertTrue(r["Content-Disposition"].startswith("inline;"))
+        self.assertIn("selfie.png", r["Content-Disposition"])
+        self.assertEqual(r["Cross-Origin-Resource-Policy"], "same-origin")
         self.assertEqual(self.client.get(url + "?tipo=documento").status_code, 200)
+
+    def test_un_nombre_con_comillas_no_rompe_la_cabecera(self):
+        self.trabajador.selfie.save(
+            'selfie "rara"\r\nX-Inyeccion: 1.png', ContentFile(PNG), save=True
+        )
+        url = reverse("panel_admin:imagen", args=[self.trabajador.id])
+        r = self.client.get(url + "?tipo=selfie")
+
+        self.assertEqual(r.status_code, 200)
+        self.assertNotIn("\r", r["Content-Disposition"])
+        self.assertNotIn("\n", r["Content-Disposition"])
 
     def test_tipo_desconocido_o_ausente(self):
         self.con_archivos(self.trabajador)

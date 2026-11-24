@@ -9,6 +9,11 @@
             <strong>{{ solicitud.descripcion }}</strong> ·
             Cliente: <span>{{ solicitud.cliente.nombre }}</span> ·
             Trabajador: <span>{% if solicitud.trabajador %}{{ solicitud.trabajador.nombre }}{% else %}Sin asignar{% endif %}</span>
+            {% if solicitud.trabajador and solicitud.trabajador.foto_perfil %}
+                <img class="foto-usuario-chico"
+                     src="{% url 'usuarios:foto_perfil' solicitud.trabajador.id %}"
+                     alt="Foto de perfil de {{ solicitud.trabajador.nombre }}">
+            {% endif %}
         </p>
 
         {% include "_mensajes.html" %}

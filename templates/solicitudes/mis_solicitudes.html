@@ -37,6 +37,11 @@
 
                 {% if s.trabajador %}
                     <p>Trabajador asignado:
+                        {% if s.trabajador.foto_perfil %}
+                            <img class="foto-usuario-chico"
+                                 src="{% url 'usuarios:foto_perfil' s.trabajador.id %}"
+                                 alt="Foto de perfil de {{ s.trabajador.nombre }}">
+                        {% endif %}
                         {% url 'solicitudes:perfil_trabajador' s.id as url_perfil %}
                         {% if url_perfil %}
                             <a href="{{ url_perfil }}" class="txt-narc tdn">{{ s.trabajador.nombre }} (ver perfil)</a>

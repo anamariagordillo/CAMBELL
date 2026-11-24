@@ -175,3 +175,40 @@ class FotoPerfilTests(TestCase):
         self.client.force_login(self.cliente)
         url = reverse("usuarios:foto_perfil", args=[self.cliente.id])
         self.assertEqual(self.client.get(url).status_code, 404)
+
+
+@override_settings(MEDIA_ROOT=MEDIA_TEMPORAL)
+class FotoDelTrabajadorEnSolicitudYChatTests(TestCase):
+    def setUp(self):
+        self.cliente = crear_usuario("cliente@example.com", Rol.CLIENTE)
+        self.trabajador = crear_usuario("trabajador@example.com", Rol.TRABAJADOR)
+        self.trabajador.foto_perfil = foto("trabajador.png")
+        self.trabajador.save()
+        servicios_solicitud.crear_solicitud(
+            self.cliente,
+            descripcion="Reparar una fuga de agua en el baño principal",
+            categoria=CategoriaServicio.PLOMERIA,
+            localidad="Chapinero", barrio="Marly", precio_ofertado=50000,
+        )
+        self.solicitud = self.cliente.solicitudes_como_cliente.first()
+        self.solicitud.trabajador = self.trabajador
+        self.solicitud.save(update_fields=["trabajador"])
+        self.url_foto = reverse("usuarios:foto_perfil", args=[self.trabajador.id])
+        self.client.force_login(self.cliente)
+
+    def test_mis_solicitudes_muestra_la_foto_del_trabajador_asignado(self):
+        respuesta = self.client.get(reverse("solicitudes:mis_solicitudes"))
+        self.assertContains(respuesta, self.url_foto)
+        self.assertContains(respuesta, "Foto de perfil de trabajador")
+
+    def test_el_chat_muestra_la_foto_del_trabajador_asignado(self):
+        respuesta = self.client.get(
+            reverse("mensajeria:chat", args=[self.solicitud.id])
+        )
+        self.assertContains(respuesta, self.url_foto)
+        self.assertContains(respuesta, "Foto de perfil de trabajador")
+
+    def test_la_foto_mostrada_se_descarga_sin_cache_para_el_cliente(self):
+        respuesta = self.client.get(self.url_foto)
+        self.assertEqual(respuesta.status_code, 200)
+        self.assertIn("no-store", respuesta["Cache-Control"])

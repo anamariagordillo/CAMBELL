@@ -312,7 +312,7 @@ en un informe de error de Django. El registro solo acepta `POST` con CSRF.
 ### 7.4 Verificación de esta fase
 
 ```bash
-python manage.py test          # 607 pruebas OK
+python manage.py test          # 607 pruebas OK al terminar esa fase (ver total en §8)
 python manage.py check         # sin issues
 ```
 
@@ -321,3 +321,43 @@ Amex con CVV de 4, CVV faltante, vencimiento vencido o con formato incorrecto,
 titular con números, tipo manipulado, que el número completo y el CVV no se
 guarden, que el número no se repinte tras un error, los permisos por rol y las
 cabeceras de caché.
+
+## 8. Requisitos nuevos y sus controles
+
+Las 13 historias nuevas (HU-U06 a HU-S24) se implementaron sin cambiar las reglas
+de negocio existentes ni la apariencia, salvo el formulario de pago y lo pedido
+expresamente. Cada regla se valida dos veces: atributos/JS en el navegador y de
+nuevo en el servidor (`config/validadores.py`, modelos y formularios). Los
+mensajes de error están en español y aparecen junto al campo.
+
+| Requisito | Control de seguridad |
+| --- | --- |
+| HU-U06 a HU-U08 | `static/js/validacion.js` muestra errores junto al campo sin desactivar el servidor; la base tiene salto al contenido, foco visible y diseño adaptable. |
+| HU-U09 | Foto obligatoria para trabajadores y opcional para los demás; `validar_archivo()` comprueba extensión, MIME, tamaño y píxeles; la vista `usuarios:foto_perfil` solo la entrega al dueño, al administrador o a quien tenga una solicitud en común, con `Cache-Control: private, no-store` y `X-Content-Type-Options: nosniff`. La ruta del archivo nunca viene del navegador. |
+| HU-U10 | El asistente es contenido estático revisado; no acepta texto del usuario ni ejecuta HTML. |
+| HU-C02 / HU-C14 | La localidad y el barrio salen del catálogo, no de texto libre; el servidor comprueba que el punto marcado esté a 10 km (`ZONA_RADIO_KM`) del barrio elegido. La descripción mínima de 40 caracteres está centralizada en `DESCRIPCION_MINIMA`. |
+| HU-C15 / HU-A12 | `PrecioCategoria` guarda mínimos y rangos en la base; el administrador los edita en `/django-admin/`. `MONTO_MIN_SOLICITUD` solo es respaldo si no hay fila activa. El servidor recalcula el mínimo con cada petición. |
+| HU-S24 | Leaflet se sirve localmente y los tiles vienen de OpenStreetMap, sin claves. Si falla un tile (`tileerror`) o la librería, se muestra un aviso y se puede usar la ubicación aproximada del barrio; el servidor valida esa coordenada igual que la marcada a mano. |
+| HU-C16 / HU-T20 | Las respuestas rápidas son frases fijas por rol que solo llenan el campo; el trabajador nunca ve las del cliente y viceversa. El texto final se envía por el mismo `enviar_mensaje()`, que aplica `limpiar_texto(maximo=2000)` y rechaza HTML. |
+| HU-C17 / HU-T21 | Los PDF usan ReportLab y `escapar_xml()` para todo texto del usuario; los filtros de estado y fecha se validan antes de consultar; hay `rol_requerido` por historial, límite `EXPORTACIONES_POR_MINUTO`, tope `MAX_FILAS_EXPORTACION` y `Cache-Control: private, no-store`. |
+
+El inventario quedó en 86 historias activas: 75 originales + 13 nuevas - `HU-C03`
+(absorbida por HU-C14) - `HU-T14` (absorbida por HU-T21). No existe el rol
+"Postulante": solo `Solicitud.trabajador`.
+
+### Verificación final
+
+```bash
+python manage.py test                    # 644 pruebas OK
+python manage.py check                   # sin issues
+python manage.py check --deploy          # solo advertencias de entorno esperadas
+python manage.py makemigrations --check --dry-run   # sin cambios pendientes
+bandit -q -r .                           # sin hallazgos Medium/High
+pip-audit --local                        # sin vulnerabilidades
+pip-audit -r requirements.txt            # sin vulnerabilidades
+```
+
+Las pruebas nuevas cubren, entre otros: error visible por campo y longitud
+mínima de 40, precio por categoría leído de la base, punto lejano rechazado,
+aviso del mapa en el HTML, respuestas rápidas separadas por rol, descarga PDF
+por dueño, filtros conservados en el enlace y límite de descargas seguidas.

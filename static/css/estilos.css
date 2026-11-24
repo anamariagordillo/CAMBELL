@@ -1656,6 +1656,16 @@ summary:focus-visible {
 }
 .foto-perfil-grande { width: 128px; height: 128px; }
 .foto-preview[hidden] { display: none; }
+.foto-usuario-chico {
+    display: inline-block;
+    width: 32px;
+    height: 32px;
+    object-fit: cover;
+    border-radius: 50%;
+    border: 1px solid var(--naranja);
+    vertical-align: middle;
+    margin: 0 4px;
+}
 
 /* Asistente flotante (el botón de tema queda a la derecha; este va a la izquierda). */
 .ayuda-flotante { position: fixed; left: 24px; bottom: 24px; z-index: 10000; }

@@ -1,7 +1,10 @@
-# Cambell (version Django) - Fases 1 y 2
+# Cambell (version Django) - Fases 1 y 2, auditoria y requisitos nuevos
 
 Migracion de Cambell de Java/Spring Boot a Python/Django. Usa el diseno y las reglas
 de la version mas reciente del proyecto (la que corre en el puerto 8080).
+
+Esta rama (`revision-seguridad`) añade la auditoria de seguridad y los 13 requisitos
+nuevos. No se ha hecho push: todos los commits son locales.
 
 ## Que incluye la fase 1
 - Proyecto Django con configuracion por `.env` (SQLite por defecto, MySQL/MariaDB opcional).
@@ -255,6 +258,39 @@ Nombres de las pantallas por rol:
   contrasena (antes quedaba en un paso oculto con un campo obligatorio vacio).
 - Nuevos campos para la IA de recomendacion en `Solicitud`: `urgencia`, `resumen_ia`, `confianza_ia`.
 
+## Requisitos nuevos (auditoria de seguridad)
+
+Se implementaron las 13 historias nuevas pedidas. El inventario queda en **86 historias
+activas**: 75 del inventario original + 13 nuevas - 2 retiradas. `HU-C03` queda absorbida
+por `HU-C14` y `HU-T14` por `HU-T21`. No existe el rol "Postulante": el trabajador se
+asigna directamente en `Solicitud.trabajador`.
+
+| HU | Que hace | Codigo principal |
+| --- | --- | --- |
+| HU-U06 | Errores visibles y validacion en vivo, campo por campo | `static/js/validacion.js`, `usuarios/_errores.html` |
+| HU-U07 | Medidor de fortaleza de contrasena en vivo | `usuarios/_fortaleza.html` |
+| HU-U08 | Diseno responsive y accesible (salto al contenido, foco visible) | `templates/base.html`, `static/css/estilos.css` |
+| HU-U09 | Foto de perfil: obligatoria para trabajador, opcional para los demas, con vista previa y recorte | `usuarios/forms.py`, `static/js/foto_perfil.js` |
+| HU-U10 | Asistente flotante con preguntas frecuentes | `templates/_ayuda.html`, `static/js/ayuda.js` |
+| HU-C14 | Autocompletado de direccion por zona y marcador arrastrable (absorbe HU-C03) | `templates/solicitudes/nueva.html`, `usuarios/cobertura.py` |
+| HU-C15 | Precio minimo y rango sugerido por categoria | `solicitudes/precios.py`, `PrecioCategoria` |
+| HU-C16 | Respuestas rapidas en el chat del cliente | `mensajeria/respuestas.py`, `templates/mensajeria/chat.html` |
+| HU-C17 | PDF del historial del cliente | `solicitudes/historial.py` |
+| HU-T20 | Respuestas rapidas en el chat del trabajador | `mensajeria/respuestas.py` |
+| HU-T21 | PDF del historial del trabajador (absorbe HU-T14) | `solicitudes/historial.py` |
+| HU-A12 | El administrador configura precios por categoria | `/django-admin/` (`PrecioCategoria`) |
+| HU-S24 | Aviso y alternativa si falla el mapa | `avisoMapa`, `btnUbicacionAproximada` en `nueva.html` |
+
+Ademas, sin ser HU nueva: el formulario de solicitud tiene 3 pasos guiados, la descripcion
+pide al menos 40 caracteres y la foto del trabajador aparece en "Mis solicitudes" y en
+el chat. La foto se sirve siempre por la vista protegida `usuarios:foto_perfil`.
+
+Pruebas de esta fase:
+- `usuarios/test_requisitos_u.py`: validacion en vivo, fortaleza, foto y asistente.
+- `solicitudes/test_requisitos_c.py`: pasos, zonas, precios por categoria y mapa.
+- `mensajeria/test_respuestas_rapidas.py`: respuestas rapidas por rol.
+- `solicitudes/test_historial_pdf.py`: PDF, filtros, permisos y limite de descargas.
+
 ## Pendientes reales
 El codigo de las fases 1 y 2 esta completo y funciona sin servicios externos obligatorios.
 Las APIs externas ya estan integradas; solo falta validarlas con datos reales:
@@ -269,3 +305,7 @@ Las APIs externas ya estan integradas; solo falta validarlas con datos reales:
   La prueba final requiere abrir `/notificaciones` en un navegador, activar las notificaciones
   y confirmar que llega un push.
 - Pasar a MySQL/MariaDB si se necesita produccion (`DB_ENGINE=mysql` en `.env`).
+- La "pantalla de prueba" que menciono el equipo no aparece en el repositorio: no hay ruta,
+  vista ni plantilla con ese nombre. Si se indica la URL exacta se retira.
+- Hay media queries, foco visible y diseno adaptable en las pantallas nuevas; falta una
+  revision visual final en movil/tablet del resto de pantallas heredadas.

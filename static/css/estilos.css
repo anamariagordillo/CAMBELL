@@ -1347,6 +1347,20 @@ html.fade-secciones .footer.visible {
 .chat-propio { background: rgba(46, 125, 50, 0.18); margin-left: auto; text-align: right; }
 .chat-ajeno { background: var(--superficie-2); }
 .chat-meta { font-size: 11px; color: var(--texto-suave); margin-top: 4px; }
+.respuestas-rapidas { border: 0; padding: 0; margin: 0 0 16px; }
+.respuestas-rapidas legend { font-size: 13px; font-weight: 700; color: var(--texto-suave); padding: 0; }
+.chip-respuesta {
+    display: inline-block;
+    background: var(--naranja-suave);
+    color: var(--naranja);
+    border: 1px solid var(--naranja);
+    border-radius: 20px;
+    padding: 7px 12px;
+    margin: 6px 6px 0 0;
+    font-size: 12px;
+    cursor: pointer;
+}
+.chip-respuesta:hover { background: var(--naranja); color: #fff; }
 
 .resumen { background: var(--superficie); padding: 20px; border-radius: 8px; margin-bottom: 20px; }
 
@@ -1393,6 +1407,11 @@ html.fade-secciones .footer.visible {
     border-radius: 6px; border: 1px solid var(--borde);
 }
 .caja-filtros { background: var(--superficie); padding: 20px; border-radius: 8px; margin-bottom: 25px; border: 1px solid var(--borde); }
+.caja-filtros .filtro-tabla { display: inline-block; width: 29%; vertical-align: top; margin-right: 1%; }
+.caja-filtros .btn-hero-secundario, .caja-filtros .btn-hero-principal { width: auto; margin: 10px 8px 0 0; }
+@media (max-width: 640px) {
+    .caja-filtros .filtro-tabla { display: block; width: 100%; margin: 0 0 8px; }
+}
 .categoria-badge { display: inline-block; background: var(--naranja-suave); color: var(--naranja); padding: 3px 10px; border-radius: 20px; font-size: 12px; margin-left: 8px; }
 
 /* Indicador de fortaleza de la contraseña (registro y cambio de clave). */

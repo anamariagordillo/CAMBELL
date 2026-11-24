@@ -26,13 +26,47 @@
             {% endfor %}
         </div>
 
-        <form method="post" action="{% url 'mensajeria:chat' solicitud.id %}" class="sup br8 p20">
+        <form method="post" action="{% url 'mensajeria:chat' solicitud.id %}" class="sup br8 p20"
+              data-validar novalidate>
             {% csrf_token %}
-            <textarea name="contenido" rows="3" required maxlength="2000"
+
+            {% if respuestas_rapidas %}
+                <fieldset class="respuestas-rapidas">
+                    <legend>Respuestas rápidas</legend>
+                    {% for respuesta in respuestas_rapidas %}
+                        <button type="button" class="chip-respuesta"
+                                data-respuesta-rapida
+                                data-texto="{{ respuesta.texto }}"
+                                aria-label="Usar la respuesta: {{ respuesta.texto }}">
+                            {{ respuesta.texto }}
+                        </button>
+                    {% endfor %}
+                </fieldset>
+            {% endif %}
+
+            <label for="contenidoMensaje">Mensaje</label>
+            <textarea id="contenidoMensaje" name="contenido" rows="3" required maxlength="2000"
+                      aria-describedby="error_contenido"
+                      data-mensaje="Escribe un mensaje antes de enviarlo."
                       placeholder="Escribe tu mensaje..."
                       class="campo txt-p rzv p12 w100"></textarea>
+            <small class="error-campo dnon" id="error_contenido" aria-live="polite"></small>
             <br/><br/>
             <button type="submit" class="btn-hero-principal dib wauto">Enviar</button>
         </form>
     </section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Las respuestas rápidas solo llenan el campo; la persona puede editarlas.
+    document.querySelectorAll('[data-respuesta-rapida]').forEach(function (boton) {
+        boton.addEventListener('click', function () {
+            var campo = document.getElementById('contenidoMensaje');
+            campo.value = boton.dataset.texto;
+            campo.focus();
+            campo.dispatchEvent(new Event('input'));
+        });
+    });
+</script>
 {% endblock %}

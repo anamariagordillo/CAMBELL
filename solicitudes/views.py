@@ -7,6 +7,7 @@ from usuarios.models import Rol
 from usuarios.permisos import rol_requerido
 
 from . import servicios
+from . import historial
 from .forms import SolicitudForm
 from .models import EstadoSolicitud
 from .precios import precios_para_formulario
@@ -51,9 +52,19 @@ def mis_solicitudes(request):
 
 @rol_requerido(Rol.CLIENTE)
 def historial_cliente(request):
+    filtros = historial.leer_filtros(request)
     return render(request, "solicitudes/historial_cliente.html", {
-        "solicitudes": servicios.historial_del_cliente(request.user),
+        "solicitudes": historial.filtrar(
+            servicios.historial_del_cliente(request.user), filtros
+        ),
+        "filtros": filtros,
+        "estados": historial.OPCIONES_ESTADO,
     })
+
+
+@rol_requerido(Rol.CLIENTE)
+def historial_cliente_pdf(request):
+    return historial.exportar(request, para_trabajador=False)
 
 
 @require_POST  # cancelar cambia datos, así que solo se acepta por POST (nunca por un enlace)

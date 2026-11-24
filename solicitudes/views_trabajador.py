@@ -9,7 +9,7 @@ from usuarios.localidades import localidades_para_mapa, nombres_localidades
 from usuarios.models import EstadoVerificacion, Rol
 from usuarios.permisos import rol_requerido
 
-from . import consultas, servicios
+from . import consultas, historial, servicios
 from .filtros import FiltroDisponiblesForm
 from .models import CategoriaServicio, EstadoSolicitud
 from .servicios import ErrorSolicitud
@@ -119,9 +119,19 @@ def mis_trabajos(request):
 
 @rol_requerido(Rol.TRABAJADOR)
 def historial_trabajos(request):
+    filtros = historial.leer_filtros(request)
     return render(request, "solicitudes/historial_trabajos.html", {
-        "historial": consultas.historial_del_trabajador(request.user),
+        "historial": historial.filtrar(
+            consultas.historial_del_trabajador(request.user), filtros
+        ),
+        "filtros": filtros,
+        "estados": historial.OPCIONES_ESTADO,
     })
+
+
+@rol_requerido(Rol.TRABAJADOR)
+def historial_trabajos_pdf(request):
+    return historial.exportar(request, para_trabajador=True)
 
 
 @require_POST

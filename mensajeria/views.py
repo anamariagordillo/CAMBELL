@@ -10,7 +10,7 @@ from django.http import Http404, JsonResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
-from . import push, servicios
+from . import push, respuestas, servicios
 from .servicios import ErrorMensajeria
 
 POR_PAGINA = 10
@@ -42,6 +42,7 @@ def chat(request, solicitud_id):
     return render(request, "mensajeria/chat.html", {
         "solicitud": solicitud,
         "mensajes": servicios.listar_mensajes(solicitud),
+        "respuestas_rapidas": respuestas.para(request.user),
     })
 
 

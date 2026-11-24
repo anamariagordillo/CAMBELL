@@ -7,6 +7,31 @@
         <h2>Historial de servicios</h2>
         <p class="txt-s fs13">Tus solicitudes terminadas, canceladas o en curso.</p>
 
+        <form method="get" class="caja-filtros">
+            <div class="filtro-tabla">
+                <label for="filtroEstado">Estado</label>
+                <select name="estado" id="filtroEstado">
+                    <option value="">Todos</option>
+                    {% for valor, etiqueta in estados %}
+                        <option value="{{ valor }}" {% if filtros.estado == valor %}selected{% endif %}>{{ etiqueta }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="filtro-tabla">
+                <label for="filtroDesde">Desde</label>
+                <input type="date" name="desde" id="filtroDesde" value="{{ filtros.desde|date:'Y-m-d'|default_if_none:'' }}">
+            </div>
+            <div class="filtro-tabla">
+                <label for="filtroHasta">Hasta</label>
+                <input type="date" name="hasta" id="filtroHasta" value="{{ filtros.hasta|date:'Y-m-d'|default_if_none:'' }}">
+            </div>
+            <button type="submit" class="btn-hero-secundario dib wauto">Filtrar</button>
+            <a class="btn-hero-principal dib wauto"
+               href="{% url 'solicitudes:historial_cliente_pdf' %}{% if filtros.consulta %}?{{ filtros.consulta }}{% endif %}">
+                Descargar PDF
+            </a>
+        </form>
+
         {% if solicitudes %}
             <table class="tabla-historial">
                 <tr>

@@ -18,6 +18,7 @@ urlpatterns = [
     path("cambiar-password", views.cambiar_password, name="cambiar_password"),
     path("perfil", views.perfil, name="perfil"),
     path("perfil/editar", views.editar_perfil, name="editar_perfil"),
+    path("perfil/<int:usuario_id>/foto", views.ver_foto_perfil, name="foto_perfil"),
     path("cobertura", views.cobertura, name="cobertura"),
     path("cuenta/desactivar", views.desactivar_cuenta, name="desactivar_cuenta"),
     path("archivos/<int:archivo_id>", views.descargar_archivo, name="archivo"),

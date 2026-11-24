@@ -7,7 +7,8 @@ from django.contrib.auth import logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import LoginView
 from django.core.exceptions import PermissionDenied
-from django.http import Http404, HttpResponse
+from django.db.models import Q
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render, resolve_url
 from django.urls import reverse
 from django.utils.http import content_disposition_header
@@ -230,7 +231,7 @@ def perfil(request):
 @login_required
 def editar_perfil(request):
     if request.method == "POST":
-        form = PerfilForm(request.POST, instance=request.user)
+        form = PerfilForm(request.POST, request.FILES, instance=request.user)
         if form.is_valid():
             form.save()
             messages.success(request, "Perfil actualizado correctamente.")
@@ -239,6 +240,36 @@ def editar_perfil(request):
         form = PerfilForm(instance=request.user)
 
     return render(request, "usuarios/editar_perfil.html", {"form": form})
+
+
+@login_required
+def ver_foto_perfil(request, usuario_id):
+    """Sirve la foto de perfil solo a su dueño, al admin o a alguien con una solicitud en común.
+
+    La ruta del archivo sale de la base de datos (no del navegador) y nunca se
+    publica como media estática: las fotos son datos personales.
+    """
+    from solicitudes.models import Solicitud
+
+    usuario = get_object_or_404(Usuario, pk=usuario_id)
+    es_propio = request.user.id == usuario.id
+    es_admin = request.user.rol == Rol.ADMINISTRADOR
+    es_relacionado = Solicitud.objects.filter(
+        Q(cliente=request.user, trabajador=usuario) | Q(cliente=usuario, trabajador=request.user)
+    ).exists()
+    if not (es_propio or es_admin or es_relacionado):
+        raise PermissionDenied
+
+    foto = usuario.foto_perfil
+    tipo = mimetypes.guess_type(foto.name)[0] if foto and foto.name else None
+    if not tipo or not tipo.startswith("image/"):
+        raise Http404("Esta cuenta no tiene foto de perfil.")
+
+    respuesta = FileResponse(foto.open("rb"), content_type=tipo)
+    respuesta["Content-Disposition"] = content_disposition_header(False, "perfil.jpg")
+    respuesta["Cache-Control"] = "private, no-store"
+    respuesta["X-Content-Type-Options"] = "nosniff"
+    return respuesta
 
 
 @rol_requerido(Rol.TRABAJADOR)

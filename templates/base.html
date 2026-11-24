@@ -6,9 +6,13 @@
     <title>{% block titulo %}Cambell - Trabajo técnico confiable{% endblock %}</title>
     <link rel="stylesheet" href="{% static 'css/estilos.css' %}">
     <script src="{% static 'js/tema.js' %}" defer></script>
+    <script src="{% static 'js/validacion.js' %}" defer></script>
+    <script src="{% static 'js/ayuda.js' %}" defer></script>
+    <script src="{% static 'js/foto_perfil.js' %}" defer></script>
     {% block extra_head %}{% endblock %}
 </head>
 <body>
+    <a class="skip-link" href="#contenido-principal">Saltar al contenido principal</a>
 
     <nav class="navbar">
     {% if not user.is_authenticated %}
@@ -51,7 +55,8 @@
                     <a href="{{ item.url }}" class="btn-nav">{{ item.etiqueta }}{% if item.nombre == 'mensajeria:notificaciones' and no_leidos %} <span class="bg-nar txt-p br10 fs11 p1x7">{{ no_leidos }}</span>{% endif %}</a>
                 {% endfor %}
                 <div class="menu-container">
-                    <button type="button" class="menu-btn" onclick="toggleMenu()" title="Menú">☰</button>
+                    <button type="button" class="menu-btn" onclick="toggleMenu(this)" title="Menú"
+                            aria-label="Abrir menú" aria-controls="dropdownMenu" aria-expanded="false">☰</button>
                     <div id="dropdownMenu" class="dropdown-content">
                         {% for item in menu_items %}<a href="{{ item.url }}">{{ item.etiqueta }}</a>{% endfor %}
                         {% if menu_items %}<hr>{% endif %}
@@ -88,7 +93,11 @@
     {% endif %}
     </nav>
 
+    <main id="contenido-principal" tabindex="-1">
     {% block contenido %}{% endblock %}
+    </main>
+
+    {% include "_ayuda.html" %}
 
     {% block footer %}
     <footer class="footer">
@@ -97,9 +106,12 @@
     {% endblock %}
 
     <script>
-        function toggleMenu() {
+        function toggleMenu(boton) {
             var menu = document.getElementById("dropdownMenu");
-            if (menu) { menu.style.display = (menu.style.display === "block") ? "none" : "block"; }
+            if (!menu) { return; }
+            var abierto = menu.style.display !== "block";
+            menu.style.display = abierto ? "block" : "none";
+            if (boton) { boton.setAttribute("aria-expanded", abierto ? "true" : "false"); }
         }
         window.addEventListener("click", function (event) {
             if (!event.target.matches(".menu-btn")) {
@@ -107,6 +119,8 @@
                 for (var i = 0; i < menus.length; i++) {
                     if (menus[i].style.display === "block") { menus[i].style.display = "none"; }
                 }
+                var botones = document.getElementsByClassName("menu-btn");
+                for (var j = 0; j < botones.length; j++) { botones[j].setAttribute("aria-expanded", "false"); }
             }
         });
     </script>

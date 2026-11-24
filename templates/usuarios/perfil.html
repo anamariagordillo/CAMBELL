@@ -9,6 +9,15 @@
 
             {% include "_mensajes.html" %}
 
+            {% if user.foto_perfil %}
+                <img class="foto-perfil-grande" src="{% url 'usuarios:foto_perfil' user.id %}"
+                     alt="Foto de perfil de {{ user.nombre }}">
+            {% else %}
+                <p class="sup-inf txt-s br8 p12 mb15">
+                    Aún no tienes foto de perfil. {% if user.es_trabajador %}Es obligatoria para trabajadores.{% endif %}
+                </p>
+            {% endif %}
+
             <p class="txt-s"><strong>Nombre:</strong> {{ user.nombre }}</p>
             <p class="txt-s"><strong>Correo:</strong> {{ user.correo }}</p>
             <p class="txt-s"><strong>Rol:</strong> {{ user.get_rol_display }}</p>

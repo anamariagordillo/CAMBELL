@@ -22,7 +22,7 @@
                 <span class="paso-linea" id="etiquetaPaso">Paso 1 de 3 · Datos básicos</span>
             </div>
 
-            <form method="post" action="{% url 'usuarios:registro' %}" enctype="multipart/form-data" id="formRegistro">
+            <form method="post" action="{% url 'usuarios:registro' %}" enctype="multipart/form-data" id="formRegistro" data-validar>
                 {% csrf_token %}
 
                 <!-- PASO 1: datos básicos -->
@@ -43,19 +43,15 @@
                            autocomplete="new-password"
                            pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9\s])\S{10,64}"
                            title="Entre 10 y 64 caracteres, con mayúscula, minúscula, número y símbolo"
-                           oninput="validarConfirmacion(); mostrarFortaleza(this.value)"/>
+                           oninput="validarConfirmacion()" data-fortaleza="fortalezaPassword"/>
                     {% include "usuarios/_errores.html" with campo=form.password %}
-                    <div class="fortaleza" id="fortalezaPassword" aria-live="polite">
-                        <div class="fortaleza-barras" aria-hidden="true">
-                            <span></span><span></span><span></span><span></span>
-                        </div>
-                        <small class="txt-s fs11" id="fortalezaTexto">Mínimo 10 caracteres, con mayúscula, minúscula, número y símbolo.</small>
-                    </div>
+                    {% include "usuarios/_fortaleza.html" with id="fortalezaPassword" %}
 
                     <label>Confirmar contraseña</label>
                     <input type="password" id="confirmPassword" name="confirm_password" required minlength="10" maxlength="64"
                            autocomplete="new-password" title="Repite la contraseña anterior"
-                           oninput="validarConfirmacion()"/>
+                           oninput="validarConfirmacion()" data-igual-a="pwRegistro"
+                            data-mensaje="Las contraseñas no coinciden."/>
                     {% include "usuarios/_errores.html" with campo=form.confirm_password %}
                     <small class="error-campo dnon" id="errorConfirmacion">Las contraseñas no coinciden.</small>
 
@@ -109,7 +105,10 @@
                                title="Solo letras, números, espacios y los símbolos # - . ,"/>
 
                         <label>Foto de perfil (opcional)</label>
-                        <input type="file" name="foto_perfil" accept="image/*"/>
+                        <input type="file" name="foto_perfil" accept="image/*"
+                               data-foto-perfil data-vista-preview="previewFotoCliente" data-vista-estado="estadoFotoCliente"/>
+                        <img class="foto-preview" id="previewFotoCliente" alt="Vista previa de tu foto de perfil" hidden>
+                        <small class="txt-s fs11" id="estadoFotoCliente" aria-live="polite"></small>
                         {% include "usuarios/_errores.html" with campo=form.foto_perfil %}
                     </div>
 
@@ -154,8 +153,11 @@
                         <input type="text" name="cuenta_bancaria" value="{{ form.cuenta_bancaria.value|default_if_none:'' }}" maxlength="255" autocomplete="off" placeholder="Ej. Banco de Bogotá · Ahorros · 1234567890"/>
                         {% include "usuarios/_errores.html" with campo=form.cuenta_bancaria %}
 
-                        <label>Foto de perfil (distinta al documento)</label>
-                        <input type="file" name="foto_perfil" accept="image/*"/>
+                        <label>Foto de perfil (obligatoria, distinta al documento)</label>
+                        <input type="file" name="foto_perfil" accept="image/*" data-foto-obligatoria
+                               data-foto-perfil data-vista-preview="previewFotoTrabajador" data-vista-estado="estadoFotoTrabajador"/>
+                        <img class="foto-preview" id="previewFotoTrabajador" alt="Vista previa de tu foto de perfil" hidden>
+                        <small class="txt-s fs11" id="estadoFotoTrabajador" aria-live="polite"></small>
                         {% include "usuarios/_errores.html" with campo=form.foto_perfil %}
 
                         <label>Descripción breve / bio</label>
@@ -197,7 +199,10 @@
                         {% include "usuarios/_errores.html" with campo=form.direccion_negocio %}
 
                         <label>Logo o foto del local (opcional)</label>
-                        <input type="file" name="foto_perfil" accept="image/*"/>
+                        <input type="file" name="foto_perfil" accept="image/*"
+                               data-foto-perfil data-vista-preview="previewFotoAliado" data-vista-estado="estadoFotoAliado"/>
+                        <img class="foto-preview" id="previewFotoAliado" alt="Vista previa de la foto del local" hidden>
+                        <small class="txt-s fs11" id="estadoFotoAliado" aria-live="polite"></small>
                         {% include "usuarios/_errores.html" with campo=form.foto_perfil %}
 
                         <label>Descripción breve de lo que ofreces</label>
@@ -280,27 +285,6 @@
     }
     function totalPasos() { return esCliente() ? 2 : 3; }
 
-    function mostrarFortaleza(valor) {
-        var barras = document.querySelectorAll('#fortalezaPassword .fortaleza-barras span');
-        var texto = document.getElementById('fortalezaTexto');
-        var puntos = 0;
-        if (valor.length >= 10) puntos++;
-        if (/[a-z]/.test(valor) && /[A-Z]/.test(valor)) puntos++;
-        if (/[0-9]/.test(valor)) puntos++;
-        if (/[^A-Za-z0-9\s]/.test(valor) && !/\s/.test(valor)) puntos++;
-        for (var i = 0; i < barras.length; i++) {
-            barras[i].className = i < puntos ? 'activa nivel' + puntos : '';
-        }
-        var mensajes = [
-            'Mínimo 10 caracteres, con mayúscula, minúscula, número y símbolo.',
-            'Contraseña débil.',
-            'Contraseña aceptable.',
-            'Contraseña buena.',
-            'Contraseña fuerte.'
-        ];
-        texto.textContent = mensajes[puntos];
-    }
-
     // Ajusta el patrón del documento al tipo elegido: la cédula y la cédula de
     // extranjería son numéricas; el pasaporte también admite letras.
     function ajustarDocumento() {
@@ -340,8 +324,12 @@
         var campos = cont.querySelectorAll('input, select, textarea');
         for (var i = 0; i < campos.length; i++) {
             var c = campos[i];
-            if (c.type === 'file') continue;
             c.disabled = !activo;
+            if (c.type === 'file') {
+                if (activo && c.hasAttribute('data-foto-obligatoria')) c.setAttribute('required', 'true');
+                else c.removeAttribute('required');
+                continue;
+            }
             if (activo && !c.hasAttribute('data-opcional')) c.setAttribute('required', 'true');
             else c.removeAttribute('required');
         }

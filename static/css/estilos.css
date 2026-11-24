@@ -1577,4 +1577,101 @@ html.fade-secciones .footer.visible {
         transition: none !important;
         animation: none !important;
     }
+    .ayuda-boton, .ayuda-panel, .skip-link { transition: none !important; }
 }
+
+/* Accesibilidad: enlace para saltar al contenido y foco siempre visible. */
+.skip-link {
+    position: absolute;
+    left: 12px;
+    top: -60px;
+    z-index: 10001;
+    background: var(--naranja);
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 8px;
+    transition: top 0.15s ease;
+}
+.skip-link:focus { top: 12px; }
+:focus-visible,
+.auth-card input:focus-visible,
+.auth-card select:focus-visible,
+.auth-card textarea:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible {
+    outline: 2px solid var(--naranja);
+    outline-offset: 2px;
+}
+[aria-invalid="true"] { border-color: var(--rojo, #d93025) !important; }
+
+/* Foto de perfil: vista previa y recorte en el navegador. */
+.foto-preview,
+.foto-perfil-grande {
+    display: block;
+    width: 112px;
+    height: 112px;
+    object-fit: cover;
+    border-radius: 50%;
+    border: 2px solid var(--naranja);
+    margin: 10px 0;
+}
+.foto-perfil-grande { width: 128px; height: 128px; }
+.foto-preview[hidden] { display: none; }
+
+/* Asistente flotante (el botón de tema queda a la derecha; este va a la izquierda). */
+.ayuda-flotante { position: fixed; left: 24px; bottom: 24px; z-index: 10000; }
+.ayuda-boton {
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    border: none;
+    background: var(--naranja);
+    color: #fff;
+    font-size: 22px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+}
+.ayuda-panel {
+    position: absolute;
+    left: 0;
+    bottom: 62px;
+    width: 330px;
+    max-width: calc(100vw - 32px);
+    max-height: 70vh;
+    overflow-y: auto;
+    background: var(--fondo-tarjeta, #fff);
+    color: var(--texto, #222);
+    border: 1px solid var(--borde, #ddd);
+    border-radius: 14px;
+    padding: 16px;
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22);
+}
+.ayuda-panel[hidden] { display: none; }
+.ayuda-panel h2 { margin: 0 0 6px; font-size: 17px; }
+.ayuda-opciones { display: flex; flex-direction: column; gap: 6px; margin: 12px 0; }
+.ayuda-opciones a { font-weight: 600; }
+.ayuda-panel details { border-top: 1px solid var(--borde, #ddd); padding: 8px 0; }
+.ayuda-panel summary { cursor: pointer; font-weight: 600; }
+.ayuda-panel details p { margin: 6px 0 0; font-size: 12px; line-height: 1.5; }
+.ayuda-soporte {
+    display: block;
+    text-align: center;
+    background: var(--naranja);
+    color: #fff !important;
+    border-radius: 8px;
+    padding: 10px;
+    margin-top: 12px;
+    text-decoration: none;
+}
+
+@media (max-width: 640px) {
+    .ayuda-flotante { left: 16px; bottom: 16px; }
+    .ayuda-panel { bottom: 58px; width: calc(100vw - 32px); }
+    .foto-preview, .foto-perfil-grande { width: 96px; height: 96px; }
+}
+

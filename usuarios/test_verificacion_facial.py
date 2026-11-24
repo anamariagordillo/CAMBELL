@@ -244,6 +244,7 @@ class VerificacionEnElRegistroTests(TestCase):
             "numero_documento": "1012345678",
             "documento": imagen("doc.png"),
             "selfie": imagen("selfie.png"),
+            "foto_perfil": imagen("perfil.png"),
             "acepta_terminos": "true",
             "acepta_datos": "true",
         }

@@ -243,6 +243,7 @@ class RegistroForm(forms.ModelForm):
             self._obligatorio(datos, "anios_experiencia", "Indica tus años de experiencia")
             self._obligatorio(datos, "cuenta_bancaria", "Los datos para recibir pagos son obligatorios")
             self._obligatorio(datos, "numero_documento", "El número de documento es obligatorio para trabajadores")
+            self._obligatorio(datos, "foto_perfil", "La foto de perfil es obligatoria para trabajadores")
             self._obligatorio(datos, "documento", "Debes subir una foto de tu documento")
             self._obligatorio(datos, "selfie", "Debes subir una selfie de verificación")
             numero = datos.get("numero_documento")
@@ -315,14 +316,20 @@ class RestablecerPasswordForm(forms.Form):
         max_length=64,
         strip=False,
         validators=[validar_password],
-        widget=forms.PasswordInput(attrs={"autocomplete": "new-password", "maxlength": 64}),
+        widget=forms.PasswordInput(attrs={
+            "autocomplete": "new-password", "maxlength": 64, "minlength": 10,
+            "data-fortaleza": "fortalezaRestablecer",
+        }),
     )
     confirmar_password = forms.CharField(
         label="Confirmar contraseña",
         min_length=10,
         max_length=64,
         strip=False,
-        widget=forms.PasswordInput(attrs={"autocomplete": "new-password", "maxlength": 64}),
+        widget=forms.PasswordInput(attrs={
+            "autocomplete": "new-password", "maxlength": 64, "minlength": 10,
+            "data-igual-a": "id_password", "data-mensaje": "Las contraseñas no coinciden.",
+        }),
     )
 
     def clean(self):
@@ -352,14 +359,20 @@ class CambiarPasswordForm(forms.Form):
         max_length=64,
         strip=False,
         validators=[validar_password],
-        widget=forms.PasswordInput(attrs={"autocomplete": "new-password", "maxlength": 64}),
+        widget=forms.PasswordInput(attrs={
+            "autocomplete": "new-password", "maxlength": 64, "minlength": 10,
+            "data-fortaleza": "fortalezaCambio",
+        }),
     )
     confirmar_password = forms.CharField(
         label="Confirmar contraseña",
         min_length=10,
         max_length=64,
         strip=False,
-        widget=forms.PasswordInput(attrs={"autocomplete": "new-password", "maxlength": 64}),
+        widget=forms.PasswordInput(attrs={
+            "autocomplete": "new-password", "maxlength": 64, "minlength": 10,
+            "data-igual-a": "id_password_nueva", "data-mensaje": "Las contraseñas no coinciden.",
+        }),
     )
 
     def __init__(self, *args, usuario=None, forzado=False, **kwargs):
@@ -388,17 +401,18 @@ class CambiarPasswordForm(forms.Form):
 
 
 class PerfilForm(forms.ModelForm):
-    """Datos basicos que el usuario puede cambiar de su propio perfil."""
+    """Datos basicos y foto que el usuario puede cambiar de su propio perfil."""
 
     class Meta:
         model = Usuario
-        fields = ["nombre", "correo", "telefono", "localidad", "barrio"]
+        fields = ["nombre", "correo", "telefono", "localidad", "barrio", "foto_perfil"]
         labels = {
             "nombre": "Nombre completo",
             "correo": "Correo",
             "telefono": "Teléfono",
             "localidad": "Localidad",
             "barrio": "Barrio",
+            "foto_perfil": "Foto de perfil",
         }
         widgets = {
             "nombre": forms.TextInput(attrs={
@@ -409,6 +423,11 @@ class PerfilForm(forms.ModelForm):
                 "inputmode": "numeric", "autocomplete": "tel", "maxlength": 10,
             }),
             "barrio": forms.TextInput(attrs={"autocomplete": "address-line2", "maxlength": 100}),
+            "foto_perfil": forms.FileInput(attrs={
+                "accept": "image/*", "data-foto-perfil": True,
+                "data-vista-preview": "previewFotoPerfil",
+                "data-vista-estado": "estadoFotoPerfil",
+            }),
         }
 
     def clean_nombre(self):
@@ -436,6 +455,35 @@ class PerfilForm(forms.ModelForm):
         if localidad and localidad not in set(LOCALIDADES):
             raise ValidationError("Selecciona una localidad válida.")
         return localidad
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if (
+            getattr(self.instance, "rol", None) == Rol.TRABAJADOR
+            and not (self.instance.foto_perfil and self.instance.foto_perfil.name)
+        ):
+            self.fields["foto_perfil"].widget.attrs["required"] = True
+            self.fields["foto_perfil"].widget.attrs["data-mensaje"] = (
+                "La foto de perfil es obligatoria para trabajadores."
+            )
+
+    def clean_foto_perfil(self):
+        foto = self.cleaned_data.get("foto_perfil")
+        if foto and "foto_perfil" in self.files:
+            validar_archivo(foto)
+        return foto
+
+    def clean(self):
+        datos = super().clean()
+        if getattr(self.instance, "rol", None) == Rol.TRABAJADOR:
+            foto_nueva = datos.get("foto_perfil")
+            foto_actual = self.instance.foto_perfil
+            if not foto_nueva and not (foto_actual and foto_actual.name):
+                self.add_error(
+                    "foto_perfil",
+                    "Los trabajadores deben tener una foto de perfil visible para los clientes.",
+                )
+        return datos
 
 
 class CoberturaForm(forms.ModelForm):

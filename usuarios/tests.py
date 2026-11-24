@@ -52,7 +52,8 @@ class RegistroTests(TestCase):
             "telefono": "3109876543", "localidad": "Suba", "oficio": "Plomería",
             "anios_experiencia": "5", "cuenta_bancaria": "Banco Demo Ahorros 000111",
             "numero_documento": "1012345678",
-            "documento": imagen("doc.png"), "selfie": imagen("selfie.png"), **extra,
+            "documento": imagen("doc.png"), "selfie": imagen("selfie.png"),
+            "foto_perfil": imagen("perfil.png"), **extra,
         })
 
     def datos_aliado(self, **extra):

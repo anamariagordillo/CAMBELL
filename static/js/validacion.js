@@ -11,6 +11,8 @@
         requerido: 'Este campo es obligatorio.',
         longitud: 'Usa entre {min} y {max} caracteres.',
         minimo: 'Escribe al menos {min} caracteres.',
+        numeroMinimo: 'El valor mínimo es {min}.',
+        numeroMaximo: 'El valor máximo es {max}.',
         correo: 'Escribe un correo válido, por ejemplo nombre@correo.com.',
         patron: 'Revisa el formato del campo.',
         archivo: 'Selecciona un archivo válido.',
@@ -95,6 +97,24 @@
         }
         if (!isNaN(max) && valor.length > max) {
             return marcar(campo, texto(Mensajes.longitud, { min: min || 0, max: max }), mostrar);
+        }
+        if (campo.type === 'number' && valor) {
+            var numero = Number(valor);
+            var numeroMin = parseFloat(campo.getAttribute('min'));
+            var numeroMax = parseFloat(campo.getAttribute('max'));
+            if (!isFinite(numero)) {
+                return marcar(campo, mensajeDe(campo), mostrar);
+            }
+            if (!isNaN(numeroMin) && numero < numeroMin) {
+                return marcar(
+                    campo,
+                    campo.getAttribute('data-mensaje') || texto(Mensajes.numeroMinimo, { min: numeroMin }),
+                    mostrar
+                );
+            }
+            if (!isNaN(numeroMax) && numero > numeroMax) {
+                return marcar(campo, texto(Mensajes.numeroMaximo, { max: numeroMax }), mostrar);
+            }
         }
         if (campo.type === 'email' && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor)) {
             return marcar(campo, Mensajes.correo, mostrar);

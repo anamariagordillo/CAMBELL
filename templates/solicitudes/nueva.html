@@ -10,7 +10,7 @@
 
 {% block contenido %}
     <section class="auth-container">
-        <div class="auth-card maxw560">
+        <div class="auth-card maxw720">
             <h2>Solicitar un servicio</h2>
 
             {% if form.errors %}
@@ -23,157 +23,405 @@
                 </div>
             {% endif %}
 
-            <form method="post" action="{% url 'solicitudes:nueva' %}" id="formSolicitud">
+            <div class="indicador-pasos">
+                <span class="paso-linea" id="etiquetaPaso">Paso 1 de 3 · Describe el trabajo</span>
+            </div>
+
+            <form method="post" action="{% url 'solicitudes:nueva' %}" id="formSolicitud"
+                  data-validar novalidate>
                 {% csrf_token %}
 
-                <label>Descripción del trabajo</label>
-                {{ form.descripcion }}
+                <!-- PASO 1: descripción y categoría -->
+                <div class="paso activo" id="paso1" data-paso="1">
+                    <label for="{{ form.descripcion.id_for_label }}">Descripción del trabajo</label>
+                    {{ form.descripcion }}
+                    {% include "usuarios/_errores.html" with campo=form.descripcion %}
+                    <small class="txt-s fs11" id="ayudaDescripcion">
+                        Escribe al menos 40 caracteres: qué necesitas, dónde y cualquier detalle importante.
+                    </small>
 
-                <label>Categoría del servicio</label>
-                {{ form.categoria }}
+                    <label for="{{ form.categoria.id_for_label }}">Categoría del servicio</label>
+                    {{ form.categoria }}
+                    {% include "usuarios/_errores.html" with campo=form.categoria %}
+                    <small class="txt-s fs11" id="textoPrecioSugerido">
+                        Elige una categoría para ver el precio mínimo y el rango sugerido.
+                    </small>
 
-                <div class="campo-map">
-                    <label>Localidad de Bogotá</label>
-                    <select id="selectLocalidad" required>
+                    <div class="acciones-paso">
+                        <button type="button" class="btn-hero-principal" data-avanzar>Continuar</button>
+                    </div>
+                </div>
+
+                <!-- PASO 2: zona, dirección y mapa -->
+                <div class="paso" id="paso2" data-paso="2">
+                    <label for="selectLocalidad">Localidad de Bogotá</label>
+                    <select id="selectLocalidad" required title="Selecciona una localidad">
                         <option value="">Selecciona una localidad</option>
                         {% for item in localidades %}
                             <option value="{{ item.localidad }}">{{ item.localidad }}</option>
                         {% endfor %}
                     </select>
+                    {% include "usuarios/_errores.html" with campo=form.localidad %}
 
-                    <label>Barrio</label>
-                    <select id="selectBarrio" required disabled>
+                    <label for="selectBarrio">Barrio</label>
+                    <select id="selectBarrio" required disabled title="Primero elige la localidad">
                         <option value="">Primero elige la localidad</option>
                     </select>
+                    {% include "usuarios/_errores.html" with campo=form.barrio %}
 
-                    <label>Ubicación en el mapa (haz clic sobre el mapa para marcar el punto)</label>
-                    <div id="mapaSolicitud"></div>
-                    <small class="txt-s fs11">El punto marcado define la zona exacta del trabajo.</small>
+                    <label for="mapaSolicitud">Ubicación en el mapa</label>
+                    <div id="avisoMapa" class="aviso-mapa" role="alert" hidden>
+                        <strong>El mapa no cargó.</strong>
+                        Puedes seguir con la ubicación aproximada del barrio; si vuelve, arrastra el marcador.
+                        <button type="button" id="btnUbicacionAproximada" class="btn-hero-secundario">
+                            Usar ubicación aproximada del barrio
+                        </button>
+                    </div>
+                    <div id="mapaSolicitud" tabindex="0"
+                         aria-label="Mapa para marcar el punto del servicio"></div>
+                    <small class="txt-s fs11" id="estadoUbicacion" aria-live="polite">
+                        Haz clic en el mapa o arrastra el marcador para ajustar el punto exacto.
+                        Si el mapa falla, usa el botón de ubicación aproximada.
+                    </small>
+                    <small class="error-campo dnon" id="error_ubicacion" aria-live="polite"></small>
+                    {% include "usuarios/_errores.html" with campo=form.latitud %}
+                    {% include "usuarios/_errores.html" with campo=form.longitud %}
+
+                    <label for="{{ form.direccion_especifica.id_for_label }}">Dirección específica</label>
+                    {{ form.direccion_especifica }}
+                    <datalist id="sugerenciasDireccion"></datalist>
+                    {% include "usuarios/_errores.html" with campo=form.direccion_especifica %}
+                    <small class="txt-s fs11">
+                        Sugerencias según el barrio. La dirección se revela al trabajador cuando confirme.
+                    </small>
+
+                    <div class="acciones-paso">
+                        <button type="button" class="btn-hero-secundario" data-retroceder>Atrás</button>
+                        <button type="button" class="btn-hero-principal" data-avanzar>Continuar</button>
+                    </div>
                 </div>
 
-                <label>Dirección específica (se revela al trabajador cuando confirme la solicitud)</label>
-                {{ form.direccion_especifica }}
+                <!-- PASO 3: pago y precio -->
+                <div class="paso" id="paso3" data-paso="3">
+                    <label for="selectMetodoPago">¿Con qué método de pago se realizará?</label>
+                    <select name="metodo_pago" id="selectMetodoPago" class="campo txt-p p10 mb15 w100">
+                        <option value="">Selecciona un método de pago</option>
+                        {% for m in metodos_pago %}
+                            <option value="{{ m.id }}" {% if form.metodo_pago.value|stringformat:"s" == m.id|stringformat:"s" %}selected{% endif %}>{{ m.get_tipo_display }} · {{ m.numero_enmascarado }} ({{ m.titular }})</option>
+                        {% endfor %}
+                    </select>
+                    {% if not metodos_pago %}
+                        <p class="txt-s fs13 mb10">
+                            No tienes métodos de pago registrados.
+                            {% url 'pagos:metodos' as url_metodos %}
+                            {% if url_metodos %}<a href="{{ url_metodos }}" class="txt-nar">Registrar uno</a>{% else %}Podrás registrarlos más adelante.{% endif %}
+                        </p>
+                    {% endif %}
 
-                <label>¿Con qué método de pago se realizará?</label>
-                <select name="metodo_pago" id="selectMetodoPago" class="campo txt-p p10 mb15 w100">
-                    <option value="">Selecciona un método de pago</option>
-                    {% for m in metodos_pago %}
-                        <option value="{{ m.id }}" {% if form.metodo_pago.value|stringformat:"s" == m.id|stringformat:"s" %}selected{% endif %}>{{ m.get_tipo_display }} · {{ m.numero_enmascarado }} ({{ m.titular }})</option>
-                    {% endfor %}
-                </select>
-                {% if not metodos_pago %}
-                    <p class="txt-s fs13 mb10">
-                        No tienes métodos de pago registrados.
-                        {% url 'pagos:metodos' as url_metodos %}
-                        {% if url_metodos %}<a href="{{ url_metodos }}" class="txt-nar">Registrar uno</a>{% else %}Podrás registrarlos más adelante.{% endif %}
-                    </p>
-                {% endif %}
+                    <label for="{{ form.precio_ofertado.id_for_label }}">Precio que ofertas ($)</label>
+                    {{ form.precio_ofertado }}
+                    {% include "usuarios/_errores.html" with campo=form.precio_ofertado %}
+                    <small class="txt-s fs11" id="textoPrecioMinimo">
+                        El mínimo y el rango sugerido dependen de la categoría elegida.
+                    </small>
 
-                <label>Precio que ofertas ($)</label>
-                {{ form.precio_ofertado }}
+                    {{ form.localidad }}
+                    {{ form.barrio }}
+                    {{ form.latitud }}
+                    {{ form.longitud }}
 
-                {{ form.localidad }}
-                {{ form.barrio }}
-                {{ form.latitud }}
-                {{ form.longitud }}
-
-                <button type="submit" class="btn-hero-principal" id="btnEnviar">Enviar solicitud</button>
+                    <div class="acciones-paso">
+                        <button type="button" class="btn-hero-secundario" data-retroceder>Atrás</button>
+                        <button type="submit" class="btn-hero-principal" id="btnEnviar">Enviar solicitud</button>
+                    </div>
+                </div>
             </form>
         </div>
     </section>
 
     {{ localidades|json_script:"datos-localidades" }}
+    {{ precios|json_script:"datos-precios" }}
 {% endblock %}
 
 {% block scripts %}
 <script>
     var localidadesData = JSON.parse(document.getElementById('datos-localidades').textContent);
+    var preciosData = JSON.parse(document.getElementById('datos-precios').textContent);
+    var formSolicitud = document.getElementById('formSolicitud');
+    var pasos = Array.prototype.slice.call(formSolicitud.querySelectorAll('.paso'));
+    var etiquetaPaso = document.getElementById('etiquetaPaso');
+    var nombresPaso = ['Describe el trabajo', 'Ubicación del servicio', 'Precio y pago'];
 
+    var selectCategoria = formSolicitud.querySelector('[name="categoria"]');
     var selectLocalidad = document.getElementById('selectLocalidad');
     var selectBarrio = document.getElementById('selectBarrio');
     var inputLocalidad = document.getElementById('inputLocalidad');
     var inputBarrio = document.getElementById('inputBarrio');
     var inputLatitud = document.getElementById('inputLatitud');
     var inputLongitud = document.getElementById('inputLongitud');
+    var inputPrecio = document.getElementById('{{ form.precio_ofertado.id_for_label }}');
+    var textoPrecioSugerido = document.getElementById('textoPrecioSugerido');
+    var textoPrecioMinimo = document.getElementById('textoPrecioMinimo');
+    var errorUbicacion = document.getElementById('error_ubicacion');
+    var estadoUbicacion = document.getElementById('estadoUbicacion');
+    var avisoMapa = document.getElementById('avisoMapa');
+    var sugerenciasDireccion = document.getElementById('sugerenciasDireccion');
 
-    // Mapa centrado en Bogotá
-    var mapaLoc = L.map('mapaSolicitud').setView([4.6533, -74.0513], 11);
-    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 18,
-        attribution: '&copy; OpenStreetMap'
-    }).addTo(mapaLoc);
-    var marcador = null;
-
-    function ubicarMarcador(lat, lon) {
-        if (marcador) { mapaLoc.removeLayer(marcador); }
-        marcador = L.marker([lat, lon]).addTo(mapaLoc);
-        inputLatitud.value = lat;
-        inputLongitud.value = lon;
+    function dinero(valor) {
+        if (valor === '' || valor === null || valor === undefined) { return ''; }
+        return '$' + Number(valor).toLocaleString('es-CO', { maximumFractionDigits: 0 });
     }
 
-    // Al elegir una localidad, se llena la lista de sus barrios
+    function activarPaso(numero) {
+        pasos.forEach(function (paso) {
+            var activo = Number(paso.dataset.paso) === numero;
+            paso.classList.toggle('activo', activo);
+            paso.setAttribute('aria-hidden', activo ? 'false' : 'true');
+        });
+        etiquetaPaso.textContent = 'Paso ' + numero + ' de 3 · ' + nombresPaso[numero - 1];
+    }
+
+    function pasoActivo() {
+        return pasos.find(function (paso) { return paso.classList.contains('activo'); });
+    }
+
+    function validarPaso(paso) {
+        var campos = paso.querySelectorAll('input:not([type="hidden"]), select, textarea');
+        var valido = true;
+        campos.forEach(function (campo) {
+            campo.dispatchEvent(new Event('blur'));
+            if (campo.getAttribute('aria-invalid') === 'true' ||
+                (campo.required && !campo.value.trim())) { valido = false; }
+        });
+        if (Number(paso.dataset.paso) === 2 && !validarZona()) { valido = false; }
+        return valido;
+    }
+
+    function mostrarErrorUbicacion(mensaje) {
+        errorUbicacion.textContent = mensaje;
+        errorUbicacion.classList.remove('dnon');
+        inputLatitud.setAttribute('aria-invalid', 'true');
+    }
+
+    function limpiarErrorUbicacion() {
+        errorUbicacion.textContent = '';
+        errorUbicacion.classList.add('dnon');
+        inputLatitud.setAttribute('aria-invalid', 'false');
+    }
+
+    function validarZona() {
+        if (!selectLocalidad.value) {
+            mostrarErrorUbicacion('Selecciona la localidad.');
+            return false;
+        }
+        if (!selectBarrio.value) {
+            mostrarErrorUbicacion('Selecciona el barrio.');
+            return false;
+        }
+        if (!inputLatitud.value || !inputLongitud.value) {
+            mostrarErrorUbicacion('Marca el punto en el mapa o usa la ubicación aproximada del barrio.');
+            return false;
+        }
+        limpiarErrorUbicacion();
+        return true;
+    }
+
+    pasos.forEach(function (paso) {
+        var siguiente = paso.querySelector('[data-avanzar]');
+        var anterior = paso.querySelector('[data-retroceder]');
+        if (siguiente) {
+            siguiente.addEventListener('click', function () {
+                if (validarPaso(paso)) { activarPaso(Number(paso.dataset.paso) + 1); }
+            });
+        }
+        if (anterior) {
+            anterior.addEventListener('click', function () {
+                activarPaso(Number(paso.dataset.paso) - 1);
+            });
+        }
+    });
+
+    function aplicarPrecio(categoria) {
+        var configuracion = preciosData.find(function (item) { return item.categoria === categoria; });
+        if (!configuracion) { return; }
+        inputPrecio.min = configuracion.minimo;
+        inputPrecio.title = configuracion.desde
+            ? 'Mínimo ' + dinero(configuracion.minimo) + '; rango sugerido ' +
+              dinero(configuracion.desde) + ' a ' + dinero(configuracion.hasta) + '.'
+            : 'El precio mínimo es ' + dinero(configuracion.minimo) + '.';
+        inputPrecio.dataset.mensaje = 'El precio mínimo para esta categoría es ' +
+            dinero(configuracion.minimo) + '.';
+        var texto = 'Mínimo ' + dinero(configuracion.minimo) + '.';
+        if (configuracion.desde) {
+            texto += ' Rango sugerido: ' + dinero(configuracion.desde) + ' a ' +
+                dinero(configuracion.hasta) + '.';
+        }
+        textoPrecioSugerido.textContent = texto;
+        textoPrecioMinimo.textContent = texto;
+        if (inputPrecio.value && Number(inputPrecio.value) < Number(configuracion.minimo)) {
+            inputPrecio.dispatchEvent(new Event('blur'));
+        }
+    }
+
+    selectCategoria.addEventListener('change', function () { aplicarPrecio(selectCategoria.value); });
+    aplicarPrecio(selectCategoria.value);
+
+    // ---------------------- Mapa con alternativa si falla ----------------------
+    var mapaLoc = null;
+    var marcador = null;
+    var capaMapa = null;
+
+    function mostrarFalloMapa() {
+        avisoMapa.hidden = false;
+        estadoUbicacion.textContent = 'El mapa no cargó. Puedes usar la ubicación aproximada del barrio.';
+    }
+
+    function arrastrarMarcador() {
+        marcador.on('dragend', function () {
+            var punto = marcador.getLatLng();
+            inputLatitud.value = punto.lat.toFixed(6);
+            inputLongitud.value = punto.lng.toFixed(6);
+            limpiarErrorUbicacion();
+            estadoUbicacion.textContent = 'Punto exacto marcado. Puedes arrastrar el marcador para ajustarlo.';
+        });
+    }
+
+    function ubicarMarcador(lat, lon) {
+        if (!mapaLoc || typeof L === 'undefined') { return; }
+        if (marcador) { mapaLoc.removeLayer(marcador); }
+        marcador = L.marker([lat, lon], {
+            draggable: true,
+            title: 'Arrastra este marcador hasta el punto exacto',
+            alt: 'Punto del servicio'
+        }).addTo(mapaLoc);
+        arrastrarMarcador();
+        inputLatitud.value = Number(lat).toFixed(6);
+        inputLongitud.value = Number(lon).toFixed(6);
+        limpiarErrorUbicacion();
+    }
+
+    if (typeof L === 'undefined') {
+        mostrarFalloMapa();
+    } else {
+        mapaLoc = L.map('mapaSolicitud').setView([4.6533, -74.0513], 11);
+        capaMapa = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 18,
+            attribution: '&copy; OpenStreetMap'
+        }).addTo(mapaLoc);
+        capaMapa.on('tileerror', mostrarFalloMapa);
+        capaMapa.on('tileload', function () {
+            if (!avisoMapa.hidden) { avisoMapa.hidden = true; }
+        });
+        mapaLoc.on('click', function (evento) {
+            ubicarMarcador(evento.latlng.lat, evento.latlng.lng);
+            estadoUbicacion.textContent = 'Punto exacto marcado. Puedes arrastrar el marcador para ajustarlo.';
+        });
+    }
+
+    function actualizarSugerencias(barrio, localidad) {
+        sugerenciasDireccion.innerHTML = '';
+        if (!barrio) { return; }
+        [
+            'Carrera 15 # 45-32, ' + barrio,
+            'Calle 45 # 12-30, ' + barrio,
+            barrio + ', ' + localidad
+        ].forEach(function (valor) {
+            var opcion = document.createElement('option');
+            opcion.value = valor;
+            sugerenciasDireccion.appendChild(opcion);
+        });
+    }
+
     function poblarBarrios() {
         var localidadSel = selectLocalidad.value;
         selectBarrio.innerHTML = '';
         selectBarrio.disabled = true;
         inputLocalidad.value = localidadSel;
         inputBarrio.value = '';
+        actualizarSugerencias('', localidadSel);
 
         var opcionDefault = document.createElement('option');
         opcionDefault.value = '';
         opcionDefault.textContent = 'Elige un barrio';
         selectBarrio.appendChild(opcionDefault);
 
-        var ref = localidadesData.find(function (l) { return l.localidad === localidadSel; });
-        if (ref) {
-            ref.barrios.forEach(function (b) {
-                var op = document.createElement('option');
-                op.value = b.nombre;
-                op.textContent = b.nombre;
-                op.dataset.lat = b.lat;
-                op.dataset.lon = b.lon;
-                selectBarrio.appendChild(op);
+        var referencia = localidadesData.find(function (item) { return item.localidad === localidadSel; });
+        if (referencia) {
+            referencia.barrios.forEach(function (barrio) {
+                var opcion = document.createElement('option');
+                opcion.value = barrio.nombre;
+                opcion.textContent = barrio.nombre;
+                opcion.dataset.lat = barrio.lat;
+                opcion.dataset.lon = barrio.lon;
+                selectBarrio.appendChild(opcion);
             });
             selectBarrio.disabled = false;
-            if (ref.barrios.length > 0) {
-                mapaLoc.setView([ref.barrios[0].lat, ref.barrios[0].lon], 13);
+            if (mapaLoc && referencia.barrios.length > 0) {
+                mapaLoc.setView([referencia.barrios[0].lat, referencia.barrios[0].lon], 13);
             }
         }
     }
 
     selectLocalidad.addEventListener('change', poblarBarrios);
 
-    // Al elegir un barrio, el marcador salta a ese barrio
     selectBarrio.addEventListener('change', function () {
         var opcion = selectBarrio.options[selectBarrio.selectedIndex];
         inputBarrio.value = selectBarrio.value;
+        actualizarSugerencias(selectBarrio.value, selectLocalidad.value);
         if (opcion && opcion.dataset.lat) {
             ubicarMarcador(parseFloat(opcion.dataset.lat), parseFloat(opcion.dataset.lon));
+            estadoUbicacion.textContent = 'Ubicación aproximada de ' + selectBarrio.value +
+                '. Arrastra el marcador hasta el punto exacto.';
         }
     });
 
-    // También se puede marcar el punto exacto haciendo clic en el mapa
-    mapaLoc.on('click', function (e) { ubicarMarcador(e.latlng.lat, e.latlng.lng); });
-
-    document.getElementById('formSolicitud').addEventListener('submit', function (e) {
-        if (!inputLatitud.value || !inputLongitud.value) {
-            e.preventDefault();
-            alert('Por favor marca el punto de ubicación en el mapa.');
+    document.getElementById('btnUbicacionAproximada').addEventListener('click', function () {
+        var opcion = selectBarrio.options[selectBarrio.selectedIndex];
+        if (!selectBarrio.value || !opcion || !opcion.dataset.lat) {
+            mostrarErrorUbicacion('Elige la localidad y el barrio antes de usar la ubicación aproximada.');
+            return;
+        }
+        ubicarMarcador(parseFloat(opcion.dataset.lat), parseFloat(opcion.dataset.lon));
+        estadoUbicacion.textContent = 'Usamos la ubicación aproximada de ' + selectBarrio.value +
+            '. Puedes arrastrar el marcador si el mapa vuelve a cargar.';
+        if (mapaLoc) {
+            mapaLoc.setView([parseFloat(opcion.dataset.lat), parseFloat(opcion.dataset.lon)], 14);
         }
     });
 
-    // Si el servidor devolvió errores, se restauran la localidad, el barrio y el punto.
+    formSolicitud.addEventListener('submit', function (evento) {
+        if (!validarZona()) {
+            evento.preventDefault();
+            activarPaso(2);
+        }
+    });
+
     (function restaurar() {
-        if (!inputLocalidad.value) return;
-        var localidad = inputLocalidad.value, barrio = inputBarrio.value;
-        var lat = inputLatitud.value, lon = inputLongitud.value;
+        if (!inputLocalidad.value) { return; }
+        var localidad = inputLocalidad.value;
+        var barrio = inputBarrio.value;
+        var lat = inputLatitud.value;
+        var lon = inputLongitud.value;
         selectLocalidad.value = localidad;
         poblarBarrios();
-        if (barrio) { selectBarrio.value = barrio; inputBarrio.value = barrio; }
+        if (barrio) {
+            selectBarrio.value = barrio;
+            inputBarrio.value = barrio;
+            actualizarSugerencias(barrio, localidad);
+        }
         if (lat && lon) {
             ubicarMarcador(parseFloat(lat), parseFloat(lon));
-            mapaLoc.setView([parseFloat(lat), parseFloat(lon)], 14);
+            if (mapaLoc) { mapaLoc.setView([parseFloat(lat), parseFloat(lon)], 14); }
         }
     })();
+
+    // Si el servidor encontró errores, abre el primer paso que los contiene.
+    document.addEventListener('DOMContentLoaded', function () {
+        var error = formSolicitud.querySelector('.paso .error-campo:not(.dnon)');
+        if (error) {
+            var paso = error.closest('.paso');
+            if (paso) { activarPaso(Number(paso.dataset.paso)); }
+        }
+    });
 </script>
 {% endblock %}

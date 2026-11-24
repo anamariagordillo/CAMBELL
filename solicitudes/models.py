@@ -6,6 +6,8 @@ los estados ACEPTADA, COMPLETADA o NO_ATENDIDA. El historial laboral de un
 trabajador se consulta filtrando `Solicitud` por `trabajador`, estado y fechas.
 Asi se evita duplicar la misma informacion en dos tablas.
 """
+from decimal import Decimal
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
@@ -13,12 +15,14 @@ from django.db import models
 from django.utils import timezone
 
 from config.validadores import (
+    DESCRIPCION_MINIMA,
     MONTO_MAX,
+    TEXTO_MAX,
     limpiar_direccion,
     limpiar_monto,
     limpiar_texto,
     validar_coordenadas,
-    validar_texto_libre,
+    validar_descripcion_solicitud,
 )
 
 
@@ -29,6 +33,65 @@ class CategoriaServicio(models.TextChoices):
     ELECTRODOMESTICOS = "ELECTRODOMESTICOS", "Electrodomésticos"
     AIRE_ACONDICIONADO = "AIRE_ACONDICIONADO", "Aire acondicionado / Refrigeración"
     CARPINTERIA = "CARPINTERIA", "Carpintería"
+
+
+class PrecioCategoria(models.Model):
+    """Precios configurables por categoría (HU-C15 / HU-A12).
+
+    El administrador puede cambiarlos desde el panel sin tocar el código. Si
+    una categoría no tiene fila activa, el formulario usa el mínimo general por
+    seguridad, pero no ofrece un rango sugerido inventado.
+    """
+
+    categoria = models.CharField(
+        max_length=30, choices=CategoriaServicio.choices, unique=True
+    )
+    precio_minimo = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal("0.01")), MaxValueValidator(MONTO_MAX)],
+    )
+    sugerido_desde = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal("0.01")), MaxValueValidator(MONTO_MAX)],
+    )
+    sugerido_hasta = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal("0.01")), MaxValueValidator(MONTO_MAX)],
+    )
+    activo = models.BooleanField(default=True)
+    actualizado = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = "precios_categoria"
+        ordering = ["categoria"]
+        verbose_name = "Precio por categoría"
+        verbose_name_plural = "Precios por categoría"
+
+    def __str__(self):
+        return f"{self.get_categoria_display()} · mínimo {self.precio_minimo}"
+
+    def clean(self):
+        """El rango sugerido siempre empieza en el mínimo y no se invierte."""
+        super().clean()
+        errores = {}
+        if self.sugerido_desde is not None and self.precio_minimo is not None:
+            if self.sugerido_desde < self.precio_minimo:
+                errores["sugerido_desde"] = [
+                    "El rango sugerido no puede empezar por debajo del precio mínimo."
+                ]
+        if (
+            self.sugerido_desde is not None
+            and self.sugerido_hasta is not None
+            and self.sugerido_hasta < self.sugerido_desde
+        ):
+            errores["sugerido_hasta"] = [
+                "El final del rango sugerido no puede ser menor que su inicio."
+            ]
+        if errores:
+            raise ValidationError(errores)
 
 
 class EstadoSolicitud(models.TextChoices):
@@ -48,13 +111,13 @@ class Urgencia(models.TextChoices):
 
 # Límite de la descripción. Se aplica en el modelo/formulario y, por si el
 # texto llega por otra vía (importación, API), también al clasificarlo.
-MAX_DESCRIPCION = 2000
+MAX_DESCRIPCION = TEXTO_MAX
 
 
 class Solicitud(models.Model):
     descripcion = models.TextField(
         max_length=MAX_DESCRIPCION,
-        validators=[validar_texto_libre],
+        validators=[validar_descripcion_solicitud],
     )
     zona = models.CharField(max_length=200, blank=True)
     localidad = models.CharField(max_length=100, blank=True)
@@ -124,7 +187,7 @@ class Solicitud(models.Model):
         if self.descripcion:
             try:
                 self.descripcion = limpiar_texto(
-                    self.descripcion, maximo=MAX_DESCRIPCION
+                    self.descripcion, maximo=MAX_DESCRIPCION, minimo=DESCRIPCION_MINIMA
                 )
             except ValidationError as error:
                 errores["descripcion"] = error.messages

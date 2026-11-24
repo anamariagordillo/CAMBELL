@@ -149,7 +149,7 @@ class NuevaSolicitudVistaTests(TestCase):
 
     def datos(self, **extra):
         datos = {
-            "descripcion": "Arreglar fuga del lavaplatos",
+            "descripcion": "Arreglar la fuga del lavaplatos de la cocina y revisar la tubería principal.",
             "categoria": "PLOMERIA",
             "localidad": "Chapinero",
             "barrio": "Marly",

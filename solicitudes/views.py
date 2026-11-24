@@ -9,6 +9,7 @@ from usuarios.permisos import rol_requerido
 from . import servicios
 from .forms import SolicitudForm
 from .models import EstadoSolicitud
+from .precios import precios_para_formulario
 from .servicios import ErrorSolicitud
 
 
@@ -31,6 +32,7 @@ def nueva(request):
         "form": form,
         "localidades": localidades_para_mapa(),
         "metodos_pago": form.fields["metodo_pago"].queryset,
+        "precios": precios_para_formulario(),
     })
 
 

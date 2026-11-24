@@ -28,6 +28,7 @@ DIRECCION_MAX = 120
 BARRIO_MAX = 100
 BUSQUEDA_MAX = 100
 TEXTO_MAX = 2000
+DESCRIPCION_MINIMA = 40
 COMENTARIO_MAX = 500
 MOTIVO_MAX = 1000
 
@@ -116,6 +117,11 @@ def limpiar_texto(valor, maximo=TEXTO_MAX, permitir_saltos=True, minimo=0):
 def validar_texto_libre(valor, maximo=TEXTO_MAX, minimo=0, permitir_saltos=True):
     """Valida un texto libre. Se usa como validador de modelos y formularios."""
     limpiar_texto(valor, maximo=maximo, minimo=minimo, permitir_saltos=permitir_saltos)
+
+
+def validar_descripcion_solicitud(valor):
+    """La descripción de una solicitud debe ser suficientemente clara."""
+    limpiar_texto(valor, maximo=TEXTO_MAX, minimo=DESCRIPCION_MINIMA)
 
 
 def validar_sin_control(valor, campo="El dato"):

@@ -1720,3 +1720,51 @@ summary:focus-visible {
     .foto-preview, .foto-perfil-grande { width: 96px; height: 96px; }
 }
 
+/* ---------- Responsive mobile-first y accesibilidad (bloque 2) ---------- */
+html { -webkit-text-size-adjust: 100%; }
+img, svg, video, canvas, iframe { max-width: 100%; }
+pre, .tabla-scroll, .tabla-act, .tabla-usuarios, .tabla-historial { overflow-x: auto; }
+
+/* Botones táctiles de al menos 44 px y campos legibles (evita el zoom en iOS). */
+.btn-hero-principal, .btn-hero-secundario, .btn-nav, .btn-paso, .menu-btn,
+.ayuda-boton, .chip-respuesta, .filtro-chip, .ayuda-opciones a, .ayuda-soporte {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.auth-card input:not([type="hidden"]), .auth-card select, .auth-card textarea,
+.caja-filtros input, .caja-filtros select, .chat-caja textarea,
+.respuestas-rapidas + label + textarea { font-size: 16px; }
+
+/* Indicador de progreso: se complementa con el texto “Paso N de M”. */
+.barra-progreso { display: flex; gap: 6px; margin: 0 0 12px; }
+.barra-progreso span {
+    flex: 1;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--borde, #ddd);
+}
+.barra-progreso span.activo { background: var(--naranja); }
+
+/* Pantallas muy estrechas (320 px): sin desbordamiento horizontal. */
+@media (max-width: 360px) {
+    body { overflow-x: hidden; }
+    .navbar { padding: 12px 10px; }
+    .nav-links { width: 100%; justify-content: flex-start; }
+    .auth-container, .solicitudes-container { padding-left: 10px; padding-right: 10px; }
+    .auth-card { padding: 20px 14px; }
+    .hero h1 { font-size: 25px; }
+    .indicador-pasos { flex-direction: column; gap: 6px; }
+    .acciones-paso { flex-direction: column; }
+    .acciones-paso .btn-hero-principal, .acciones-paso .btn-hero-secundario { width: 100%; }
+    .ayuda-panel { width: calc(100vw - 20px); left: 10px; }
+    .foto-usuario-chico { width: 28px; height: 28px; }
+}
+
+/* Pantallas grandes: se conserva una medida legible de línea. */
+@media (min-width: 1400px) {
+    .auth-card { max-width: 760px; }
+    .solicitudes-container, .chat-caja { max-width: 1120px; margin-left: auto; margin-right: auto; }
+}
+

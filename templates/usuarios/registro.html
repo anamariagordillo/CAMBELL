@@ -19,6 +19,9 @@
             {% endif %}
 
             <div class="indicador-pasos">
+                <div class="barra-progreso" id="barraProgreso" aria-hidden="true">
+                    <span class="activo"></span><span></span><span></span>
+                </div>
                 <span class="paso-linea" id="etiquetaPaso">Paso 1 de 3 · Datos básicos</span>
             </div>
 
@@ -287,6 +290,22 @@
     }
     function totalPasos() { return esCliente() ? 2 : 3; }
 
+    // El texto y las barras avanzan juntos: el progreso se entiende de un vistazo
+    // y el texto sigue siendo legible con lectores de pantalla.
+    function actualizarProgreso(numero) {
+        var total = totalPasos();
+        var detalle = numero === 1 ? 'Datos básicos'
+            : numero === 2 ? etiquetaPaso2()
+            : (esTrabajador() ? 'Verificación de identidad' : 'Documento legal del negocio');
+        document.getElementById('etiquetaPaso').textContent =
+            'Paso ' + numero + ' de ' + total + ' · ' + detalle;
+        var segmentos = document.getElementById('barraProgreso').querySelectorAll('span');
+        for (var i = 0; i < segmentos.length; i++) {
+            segmentos[i].classList.toggle('dnon', i >= total);
+            segmentos[i].classList.toggle('activo', i < numero);
+        }
+    }
+
     // Ajusta el patrón del documento al tipo elegido: la cédula y la cédula de
     // extranjería son numéricas; el pasaporte también admite letras.
     function ajustarDocumento() {
@@ -431,13 +450,11 @@
             aplicarRol();
             document.getElementById('paso1').classList.remove('activo');
             document.getElementById('paso2').classList.add('activo');
-            document.getElementById('etiquetaPaso').textContent =
-                'Paso 2 de ' + totalPasos() + ' · ' + etiquetaPaso2();
+            actualizarProgreso(2);
         } else if (pasoActual.id === 'paso2' && !esCliente()) {
             document.getElementById('paso2').classList.remove('activo');
             document.getElementById('paso3').classList.add('activo');
-            document.getElementById('etiquetaPaso').textContent =
-                'Paso 3 de 3 · ' + (esTrabajador() ? 'Verificación de identidad' : 'Documento legal del negocio');
+            actualizarProgreso(3);
         }
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -448,13 +465,11 @@
         if (actual === 'paso3') {
             document.getElementById('paso3').classList.remove('activo');
             document.getElementById('paso2').classList.add('activo');
-            document.getElementById('etiquetaPaso').textContent =
-                'Paso 2 de ' + totalPasos() + ' · ' + etiquetaPaso2();
+            actualizarProgreso(2);
         } else {
             document.getElementById('paso2').classList.remove('activo');
             document.getElementById('paso1').classList.add('activo');
-            document.getElementById('etiquetaPaso').textContent =
-                'Paso 1 de ' + totalPasos() + ' · Datos básicos';
+            actualizarProgreso(1);
             CONTENEDORES.forEach(function (id) { setRequeridos(id, false); });
         }
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -467,8 +482,9 @@
         ajustarDocumento();
         validarConfirmacion();
         var sel = document.getElementById('rolSelect');
-        if (sel && sel.value) {
-            document.getElementById('etiquetaPaso').textContent = 'Paso 1 de ' + totalPasos() + ' · Datos básicos';
+        if (sel) {
+            sel.addEventListener('change', function () { actualizarProgreso(1); });
+            actualizarProgreso(1);
         }
 
         // Envío con avisos: validacion.js ya revisó los campos antes de emitir

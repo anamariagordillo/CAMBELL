@@ -32,7 +32,7 @@
         </div>
 
         <form method="post" action="{% url 'mensajeria:chat' solicitud.id %}" class="sup br8 p20"
-              data-validar novalidate>
+              id="formMensaje" data-validar data-ajax novalidate>
             {% csrf_token %}
 
             {% if respuestas_rapidas %}
@@ -57,7 +57,7 @@
                       class="campo txt-p rzv p12 w100"></textarea>
             <small class="error-campo dnon" id="error_contenido" aria-live="polite"></small>
             <br/><br/>
-            <button type="submit" class="btn-hero-principal dib wauto">Enviar</button>
+            <button type="submit" id="btnEnviarMensaje" class="btn-hero-principal dib wauto">Enviar</button>
         </form>
     </section>
 {% endblock %}
@@ -72,6 +72,15 @@
             campo.focus();
             campo.dispatchEvent(new Event('input'));
         });
+    });
+
+    // Estado de carga del envío (la validación ya corrió en validacion.js).
+    var formMensaje = document.getElementById('formMensaje');
+    formMensaje.addEventListener('cambell:enviar', function () {
+        var boton = document.getElementById('btnEnviarMensaje');
+        boton.disabled = true;
+        boton.textContent = 'Enviando…';
+        formMensaje.submit();
     });
 </script>
 {% endblock %}

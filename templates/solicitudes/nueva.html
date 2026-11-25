@@ -24,11 +24,14 @@
             {% endif %}
 
             <div class="indicador-pasos">
+                <div class="barra-progreso" id="barraProgreso" aria-hidden="true">
+                    <span class="activo"></span><span></span><span></span>
+                </div>
                 <span class="paso-linea" id="etiquetaPaso">Paso 1 de 3 · Describe el trabajo</span>
             </div>
 
             <form method="post" action="{% url 'solicitudes:nueva' %}" id="formSolicitud"
-                  data-validar novalidate>
+                  data-validar data-ajax novalidate>
                 {% csrf_token %}
 
                 <!-- PASO 1: descripción y categoría -->
@@ -150,6 +153,7 @@
     var formSolicitud = document.getElementById('formSolicitud');
     var pasos = Array.prototype.slice.call(formSolicitud.querySelectorAll('.paso'));
     var etiquetaPaso = document.getElementById('etiquetaPaso');
+    var barraProgreso = document.getElementById('barraProgreso');
     var nombresPaso = ['Describe el trabajo', 'Ubicación del servicio', 'Precio y pago'];
 
     var selectCategoria = formSolicitud.querySelector('[name="categoria"]');
@@ -178,7 +182,17 @@
             paso.classList.toggle('activo', activo);
             paso.setAttribute('aria-hidden', activo ? 'false' : 'true');
         });
+        actualizarProgreso(numero);
+    }
+
+    // Texto y barras cambian a la vez; el texto conserva el contexto para
+    // lectores de pantalla y las barras son decorativas (aria-hidden).
+    function actualizarProgreso(numero) {
         etiquetaPaso.textContent = 'Paso ' + numero + ' de 3 · ' + nombresPaso[numero - 1];
+        var segmentos = barraProgreso.querySelectorAll('span');
+        segmentos.forEach(function (segmento, indice) {
+            segmento.classList.toggle('activo', indice < numero);
+        });
     }
 
     function pasoActivo() {
@@ -422,6 +436,14 @@
             var paso = error.closest('.paso');
             if (paso) { activarPaso(Number(paso.dataset.paso)); }
         }
+        // Estado de carga: validacion.js ya revisó todo antes de emitir este
+        // evento, así que el botón solo se bloquea cuando hay un envío real.
+        formSolicitud.addEventListener('cambell:enviar', function () {
+            var boton = document.getElementById('btnEnviar');
+            boton.disabled = true;
+            boton.textContent = 'Enviando solicitud…';
+            formSolicitud.submit();
+        });
     });
 </script>
 {% endblock %}

@@ -111,32 +111,6 @@
     </section>
 {% endblock %}
 
-{% block footer %}
-    <footer class="footer">
-        <div class="footer-grid">
-            <div class="footer-col">
-                <div class="logo">Cambell</div>
-                <p class="txt-s fs13">El talento técnico de tu barrio, verificado y conectado.</p>
-            </div>
-            <div class="footer-col">
-                <h4>Enlaces rápidos</h4>
-                <a href="{% url 'usuarios:inicio' %}">Inicio</a>
-                <a href="/#como-funciona">Cómo funciona</a>
-                <a href="/#aliados">Aliados</a>
-                <a href="/#contacto">Contacto</a>
-                <a href="{% url 'usuarios:login' %}">Iniciar sesión</a>
-            </div>
-            <div class="footer-col">
-                <h4>Contacto</h4>
-                <p class="fs13">Bogotá, Colombia</p>
-                <p class="fs13">cambell0934742@gmail.com</p>
-                <p class="fs13">WhatsApp: <a href="https://wa.me/573144040951" target="_blank" rel="noopener">314 404 0951</a></p>
-            </div>
-        </div>
-        <p class="footer-copy">&copy; Cambell 2026 - Todos los derechos reservados</p>
-    </footer>
-{% endblock %}
-
 {% block scripts %}
 <script>
     document.addEventListener('DOMContentLoaded', function () {

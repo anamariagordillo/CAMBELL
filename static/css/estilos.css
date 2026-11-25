@@ -381,7 +381,7 @@ body {
 }
 
 .footer-col a:hover {
-    color: var(--naranja);
+    color: var(--accion);
 }
 
 .footer-col p {
@@ -684,6 +684,10 @@ html.fade-secciones .footer.visible {
 }
 
 @media (max-width: 860px) {
+    .navbar { padding: 16px 28px; }
+    .navbar > .flex1 { width: 100%; min-width: 0; flex-wrap: wrap; }
+    .nav-links { min-width: 0; flex-wrap: wrap; justify-content: flex-start; }
+    .nav-links a { white-space: nowrap; }
     .hero-grid { grid-template-columns: 1fr; }
     .hero-imagen { order: -1; max-width: 420px; margin: 0 auto; }
     .hero-texto h1, .hero-texto p { text-align: center; }
@@ -706,7 +710,6 @@ html.fade-secciones .footer.visible {
 }
 
 @media (max-width: 640px) {
-    body { overflow-x: hidden; }
 
     .navbar { padding: 14px 16px; flex-wrap: wrap; gap: 8px; }
     .logo { font-size: 24px; }
@@ -1847,7 +1850,6 @@ pre, .tabla-scroll, .tabla-act, .tabla-usuarios, .tabla-historial { overflow-x: 
 
 /* Pantallas muy estrechas (320 px): sin desbordamiento horizontal. */
 @media (max-width: 360px) {
-    body { overflow-x: hidden; }
     .navbar { padding: 12px 10px; }
     .nav-links { width: 100%; justify-content: flex-start; }
     .auth-container, .solicitudes-container { padding-left: 10px; padding-right: 10px; }
@@ -2089,5 +2091,37 @@ label { color: var(--texto); font-weight: 600; font-size: var(--texto-sm); }
     .carrusel-item, .hero-grid, .valores, .como-funciona, .aliados, .footer,
     .skeleton, .btn, .btn--primario, .btn-hero-principal, .btn-nav,
     .btn--secundario, .btn-hero-secundario { transition: none !important; animation: none !important; }
+}
+
+/* ================================================================
+   FASE 2 · Layout global
+   Un solo esqueleto flexible: contenido centrado, footer al fondo y
+   flotantes pequeños que descansan sobre el padding del footer.
+   ================================================================ */
+/* Red de seguridad tras corregir el origen de los desbordes (navbar). */
+html { min-height: 100%; max-width: 100%; overflow-x: hidden; }
+body { display: flex; flex-direction: column; min-height: 100vh; }
+main#contenido-principal {
+    flex: 1 0 auto;
+    padding-top: var(--esp-5);
+    padding-bottom: var(--esp-5);
+}
+main .p4060, main .p60, main .p8040, main .solicitudes-container,
+main .auth-container, main .login-wrap, main .como-funciona,
+main .hero-grid, main .valores-grid, main .aliados-grid, main .contacto-grid,
+.footer-grid {
+    width: min(100% - 32px, 1100px);
+    margin-inline: auto;
+}
+.footer { margin-top: auto; padding-bottom: 88px; }
+.ayuda-flotante { left: 16px; bottom: 16px; }
+.ayuda-boton { width: 40px; height: 40px; font-size: 20px; }
+.ayuda-panel { bottom: 52px; }
+#btn-tema { bottom: 16px; right: 16px; width: 40px; height: 40px; }
+
+@media (max-width: 640px) {
+    main#contenido-principal { padding-top: var(--esp-4); padding-bottom: var(--esp-4); }
+    .footer { padding-bottom: 80px; }
+    .ayuda-panel { bottom: 48px; }
 }
 

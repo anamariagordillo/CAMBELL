@@ -16,7 +16,7 @@ from .catalogos import OFICIOS, TIPOS_ALIADO
 from .localidades import LOCALIDADES, nombres_localidades
 from .models import CoberturaTrabajador, EstadoVerificacion, Rol, Usuario
 from .politicas import validar_password
-from .validadores import validar_archivo
+from .validadores import validar_archivo, validar_foto_perfil
 
 ROLES_REGISTRABLES = [
     ("", "Selecciona un rol"),
@@ -162,7 +162,8 @@ class RegistroForm(forms.ModelForm):
         # Solo se revisa lo que la persona acaba de subir: si el campo llega
         # con un archivo ya guardado, no hay que volver a leerlo del disco.
         if archivo and campo in self.files:
-            validar_archivo(archivo)
+            validador = validar_foto_perfil if campo == "foto_perfil" else validar_archivo
+            validador(archivo)
         return archivo
 
     def clean_documento(self):
@@ -424,7 +425,7 @@ class PerfilForm(forms.ModelForm):
             }),
             "barrio": forms.TextInput(attrs={"autocomplete": "address-line2", "maxlength": 100}),
             "foto_perfil": forms.FileInput(attrs={
-                "accept": "image/*", "data-foto-perfil": True,
+                "accept": "image/jpeg,image/png,image/webp", "data-foto-perfil": True,
                 "data-vista-preview": "previewFotoPerfil",
                 "data-vista-estado": "estadoFotoPerfil",
             }),
@@ -470,7 +471,7 @@ class PerfilForm(forms.ModelForm):
     def clean_foto_perfil(self):
         foto = self.cleaned_data.get("foto_perfil")
         if foto and "foto_perfil" in self.files:
-            validar_archivo(foto)
+            validar_foto_perfil(foto)
         return foto
 
     def clean(self):

@@ -10,6 +10,7 @@
 
     var LADO = 512;
     var MAX_BYTES = 5 * 1024 * 1024;
+    var TIPOS_PERMITIDOS = ['image/jpeg', 'image/png', 'image/webp'];
 
     function inicializar() {
         var campos = document.querySelectorAll('input[data-foto-perfil]');
@@ -26,13 +27,15 @@
         campo.addEventListener('change', function () {
             var archivo = campo.files && campo.files[0];
             if (!archivo) { return; }
-            if (!/^image\//.test(archivo.type) || archivo.size > MAX_BYTES) {
+            if (TIPOS_PERMITIDOS.indexOf(archivo.type) === -1 || archivo.size > MAX_BYTES) {
                 if (estado) {
-                    estado.textContent = 'Selecciona una imagen (JPG, PNG, WebP o GIF) de menos de 5 MB.';
+                    estado.textContent = 'Selecciona una imagen JPG, PNG o WebP de menos de 5 MB.';
                 }
+                campo.setAttribute('aria-invalid', 'true');
                 campo.value = '';
                 return;
             }
+            campo.setAttribute('aria-invalid', 'false');
             var lector = new FileReader();
             lector.onload = function () {
                 var imagen = new Image();

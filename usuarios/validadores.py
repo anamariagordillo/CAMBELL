@@ -11,10 +11,15 @@ from django.core.validators import FileExtensionValidator
 from PIL import Image, UnidentifiedImageError
 
 EXTENSIONES_PERMITIDAS = ["jpg", "jpeg", "png", "webp", "gif", "pdf", "heic", "heif"]
+# La foto de perfil es pública dentro de Cambell: solo formatos que todos los
+# navegadores pueden mostrar. El resto de archivos (documentos, anuncios) sigue
+# usando la lista amplia de arriba.
+EXTENSIONES_FOTO = ["jpg", "jpeg", "png", "webp"]
 MIMES_PERMITIDOS = {
     "image/jpeg", "image/png", "image/webp", "image/gif",
     "application/pdf", "image/heic", "image/heif",
 }
+MIMES_FOTO = {"image/jpeg", "image/png", "image/webp"}
 
 TAMANO_MAXIMO = 5 * 1024 * 1024  # 5 MB
 MAX_PIXELES = 40_000_000         # ~40 megapíxeles (una foto de celular ronda 12)
@@ -23,8 +28,9 @@ MAX_DIMENSION = 12_000           # píxeles por lado
 # Pillow avisa (o falla) con imágenes que podrían agotar la memoria al abrirlas.
 Image.MAX_IMAGE_PIXELS = MAX_PIXELES
 
-# Validador de extensión para los campos de archivo de los modelos
+# Validadores de extensión para los campos de archivo de los modelos
 validar_extension = FileExtensionValidator(allowed_extensions=EXTENSIONES_PERMITIDAS)
+validar_extension_foto = FileExtensionValidator(allowed_extensions=EXTENSIONES_FOTO)
 
 # Marcas de archivo (magic bytes). El tipo se deduce del contenido, no del nombre.
 _MARCAS_HEIC = {
@@ -91,18 +97,27 @@ def _validar_imagen(archivo):
         )
 
 
-def validar_mime(archivo):
+def validar_mime(archivo, mimes=None):
     """Comprueba también el tipo MIME enviado por el navegador (solo en subidas nuevas)."""
+    permitidos = mimes or MIMES_PERMITIDOS
     mime = (getattr(archivo, "content_type", "") or "").lower()
-    if mime and mime not in MIMES_PERMITIDOS:
-        raise ValidationError("El tipo de archivo no coincide con un formato permitido (imagen o PDF).")
+    if mime and mime not in permitidos:
+        mensaje = (
+            "El tipo de archivo no coincide con un formato permitido (JPG, PNG o WebP)."
+            if permitidos is MIMES_FOTO
+            else "El tipo de archivo no coincide con un formato permitido (imagen o PDF)."
+        )
+        raise ValidationError(mensaje)
     return archivo
 
 
-def validar_archivo(archivo, tamano_maximo=TAMANO_MAXIMO):
+def validar_archivo(
+    archivo, tamano_maximo=TAMANO_MAXIMO, extensiones=None, mimes=None
+):
     """Valida extensión, MIME declarado, tamaño, contenido real y dimensiones.
 
     Lanza `ValidationError` con un mensaje listo para mostrarle a la persona.
+    Con `extensiones=EXTENSIONES_FOTO` solo se aceptan JPG, PNG y WebP.
     """
     if archivo is None:
         raise ValidationError("Debes seleccionar un archivo.")
@@ -111,8 +126,9 @@ def validar_archivo(archivo, tamano_maximo=TAMANO_MAXIMO):
         megas = tamano_maximo // (1024 * 1024)
         raise ValidationError(f"El archivo no puede superar los {megas} MB.")
 
-    validar_extension(archivo)
-    validar_mime(archivo)
+    extensiones = list(extensiones or EXTENSIONES_PERMITIDAS)
+    FileExtensionValidator(allowed_extensions=extensiones)(archivo)
+    validar_mime(archivo, mimes)
 
     tipo = _tipo_por_firma(_leer_inicio(archivo))
     if tipo is None:
@@ -121,9 +137,22 @@ def validar_archivo(archivo, tamano_maximo=TAMANO_MAXIMO):
     if tipo != _extension_normalizada(archivo):
         raise ValidationError("El contenido del archivo no coincide con su extensión.")
 
+    if tipo not in extensiones:
+        raise ValidationError("Solo se permiten fotos JPG, PNG o WebP.")
+
     # HEIC/HEIF no se decodifican con Pillow sin un complemento adicional; al
     # menos se comprueba su firma real. El resto de imágenes se abren y miden.
     if tipo in {"jpg", "png", "gif", "webp"}:
         _validar_imagen(archivo)
 
     return archivo
+
+
+def validar_foto_perfil(archivo, tamano_maximo=TAMANO_MAXIMO):
+    """Foto de perfil: JPG, PNG o WebP, con el mismo límite de tamaño."""
+    return validar_archivo(
+        archivo,
+        tamano_maximo=tamano_maximo,
+        extensiones=EXTENSIONES_FOTO,
+        mimes=MIMES_FOTO,
+    )

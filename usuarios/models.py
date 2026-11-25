@@ -35,7 +35,7 @@ from config.validadores import (
     validar_texto_libre,
 )
 
-from .validadores import validar_extension
+from .validadores import validar_extension, validar_extension_foto
 
 
 class Rol(models.TextChoices):
@@ -144,7 +144,7 @@ class Usuario(AbstractBaseUser, PermissionsMixin):
         validators=[partial(validar_texto_libre, maximo=2000)],
     )
     foto_perfil = models.FileField(
-        upload_to="perfiles/", null=True, blank=True, validators=[validar_extension]
+        upload_to="perfiles/", null=True, blank=True, validators=[validar_extension_foto]
     )
 
     # Aliado comercial

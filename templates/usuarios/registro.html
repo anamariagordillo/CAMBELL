@@ -110,10 +110,10 @@
                                title="Solo letras, números, espacios y los símbolos # - . ,"/>
 
                         <label>Foto de perfil (opcional)</label>
-                        <input type="file" name="foto_perfil" accept="image/*"
+                        <input type="file" name="foto_perfil" accept="image/jpeg,image/png,image/webp"
                                data-foto-perfil data-vista-preview="previewFotoCliente" data-vista-estado="estadoFotoCliente"/>
                         <img class="foto-preview" id="previewFotoCliente" alt="Vista previa de tu foto de perfil" hidden>
-                        <small class="txt-s fs11" id="estadoFotoCliente" aria-live="polite"></small>
+                        <small class="txt-s fs11" id="estadoFotoCliente" aria-live="polite">JPG, PNG o WebP · máximo 5 MB. Se recorta a un cuadro.</small>
                         {% include "usuarios/_errores.html" with campo=form.foto_perfil %}
                     </div>
 
@@ -159,10 +159,10 @@
                         {% include "usuarios/_errores.html" with campo=form.cuenta_bancaria %}
 
                         <label>Foto de perfil (obligatoria, distinta al documento)</label>
-                        <input type="file" name="foto_perfil" accept="image/*" data-foto-obligatoria
+                        <input type="file" name="foto_perfil" accept="image/jpeg,image/png,image/webp" data-foto-obligatoria
                                data-foto-perfil data-vista-preview="previewFotoTrabajador" data-vista-estado="estadoFotoTrabajador"/>
                         <img class="foto-preview" id="previewFotoTrabajador" alt="Vista previa de tu foto de perfil" hidden>
-                        <small class="txt-s fs11" id="estadoFotoTrabajador" aria-live="polite"></small>
+                        <small class="txt-s fs11" id="estadoFotoTrabajador" aria-live="polite">Obligatoria: JPG, PNG o WebP · máximo 5 MB. Se recorta a un cuadro.</small>
                         {% include "usuarios/_errores.html" with campo=form.foto_perfil %}
 
                         <label>Descripción breve / bio</label>
@@ -204,10 +204,10 @@
                         {% include "usuarios/_errores.html" with campo=form.direccion_negocio %}
 
                         <label>Logo o foto del local (opcional)</label>
-                        <input type="file" name="foto_perfil" accept="image/*"
+                        <input type="file" name="foto_perfil" accept="image/jpeg,image/png,image/webp"
                                data-foto-perfil data-vista-preview="previewFotoAliado" data-vista-estado="estadoFotoAliado"/>
                         <img class="foto-preview" id="previewFotoAliado" alt="Vista previa de la foto del local" hidden>
-                        <small class="txt-s fs11" id="estadoFotoAliado" aria-live="polite"></small>
+                        <small class="txt-s fs11" id="estadoFotoAliado" aria-live="polite">JPG, PNG o WebP · máximo 5 MB. Se recorta a un cuadro.</small>
                         {% include "usuarios/_errores.html" with campo=form.foto_perfil %}
 
                         <label>Descripción breve de lo que ofreces</label>

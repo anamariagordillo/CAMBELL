@@ -10,7 +10,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import SimpleTestCase
 from PIL import Image
 
-from .validadores import validar_archivo
+from .validadores import validar_archivo, validar_foto_perfil
 
 PNG = bytes.fromhex(
     "89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de"
@@ -66,3 +66,39 @@ class ValidarArchivoTests(SimpleTestCase):
     def test_archivo_inexistente(self):
         with self.assertRaises(ValidationError):
             validar_archivo(None)
+
+
+class ValidarFotoPerfilTests(SimpleTestCase):
+    def imagen(self, nombre, formato, mime):
+        salida = io.BytesIO()
+        Image.new("RGB", (8, 8), "white").save(salida, format=formato)
+        return archivo(nombre, salida.getvalue(), mime)
+
+    def test_acepta_jpg_png_y_webp(self):
+        for nombre, formato, mime in (
+            ("foto.jpg", "JPEG", "image/jpeg"),
+            ("foto.png", "PNG", "image/png"),
+            ("foto.webp", "WEBP", "image/webp"),
+        ):
+            with self.subTest(formato=formato):
+                validar_foto_perfil(self.imagen(nombre, formato, mime))
+
+    def test_rechaza_gif_pdf_y_heic(self):
+        gif = self.imagen("foto.gif", "GIF", "image/gif")
+        pdf = archivo("foto.pdf", b"%PDF-1.4\ncontenido", "application/pdf")
+        heic = archivo(
+            "foto.heic", b"\x00\x00\x00\x18ftypheic\x00\x00\x00\x00heicmif1", "image/heic"
+        )
+        for arch in (gif, pdf, heic):
+            with self.subTest(nombre=arch.name):
+                with self.assertRaises(ValidationError):
+                    validar_foto_perfil(arch)
+
+    def test_rechaza_mas_de_cinco_mb(self):
+        grande = self.imagen("foto.jpg", "JPEG", "image/jpeg")
+        grande.size = 6 * 1024 * 1024
+        with self.assertRaisesMessage(ValidationError, "5 MB"):
+            validar_foto_perfil(grande)
+
+    def test_la_validacion_de_documentos_sigue_aceptando_pdf(self):
+        validar_archivo(archivo("documento.pdf", b"%PDF-1.4\ncontenido", "application/pdf"))

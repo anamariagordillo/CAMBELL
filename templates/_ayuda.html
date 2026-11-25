@@ -12,25 +12,30 @@
         </div>
 
         <details>
-            <summary>¿Cómo publico una solicitud?</summary>
+            <summary>¿Cómo solicito un servicio?</summary>
             <p>Entra a “Crear solicitud”, escribe qué necesitas con al menos 40 caracteres,
-               elige la categoría, define el precio y marca el punto en el mapa.</p>
+               elige la categoría, define el precio y marca el punto en el mapa dentro de tu barrio.</p>
         </details>
         <details>
-            <summary>¿Cómo pago el servicio?</summary>
+            <summary>¿Cómo verifico mi identidad?</summary>
+            <p>Si eres trabajador, sube tu documento y una selfie desde el registro o tu perfil.
+               Un administrador revisa el expediente antes de aprobar la cuenta.</p>
+        </details>
+        <details>
+            <summary>¿Cómo funcionan los pagos?</summary>
             <p>En “Métodos de pago” puedes registrar una tarjeta. Solo se guarda la marca,
                los últimos cuatro dígitos, el titular y el vencimiento; el CVV se valida
                y nunca se almacena.</p>
         </details>
         <details>
-            <summary>¿Por qué debo subir una selfie?</summary>
-            <p>Los trabajadores verifican su identidad con el documento y la selfie.
-               Un administrador revisa el expediente antes de aprobar la cuenta.</p>
+            <summary>¿Olvidé mi contraseña?</summary>
+            <p><a href="{% url 'usuarios:recuperar_password' %}">Recuperar contraseña</a>
+               con tu correo. Si no llega el aviso, revisa la carpeta de spam o escribe a soporte.</p>
         </details>
         <details>
-            <summary>¿El mapa no carga?</summary>
-            <p>Prueba otra vez. Si sigue sin cargar, el formulario ofrece usar la ubicación
-               aproximada del barrio y continuar con la solicitud.</p>
+            <summary>¿Qué hago si algo falla?</summary>
+            <p>Prueba otra vez y revisa el aviso junto al campo. Si el mapa no carga, puedes usar
+               la ubicación aproximada del barrio. Si el problema continúa, usa “Hablar con soporte”.</p>
         </details>
 
         <a class="ayuda-soporte" href="mailto:soporte@cambell.com?subject=Ayuda%20con%20Cambell">

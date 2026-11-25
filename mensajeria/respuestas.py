@@ -7,17 +7,15 @@ sigue validando el contenido final con `limpiar_texto`.
 from usuarios.models import Rol
 
 TEXTO_CLIENTE = [
-    ("hola_cliente", "Hola, ¿todavía puedes ayudarme con este servicio?"),
-    ("horario_cliente", "¿A qué hora te quedaría conveniente llegar?"),
-    ("direccion_cliente", "Te confirmo la dirección exacta en este chat."),
-    ("gracias_cliente", "Gracias, quedo atento."),
+    ("hora_llegada", "¿A qué hora llegas?"),
+    ("foto_problema", "¿Puedes enviar una foto del problema?"),
+    ("confirmado", "Confirmado"),
 ]
 
 TEXTO_TRABAJADOR = [
-    ("hola_trabajador", "Hola, puedo ayudarte con este servicio."),
-    ("horario_trabajador", "¿A qué hora te conviene que llegue?"),
-    ("camino_trabajador", "Estoy en camino hacia tu zona."),
-    ("llegue_trabajador", "Llegué al barrio, ¿me confirmas la dirección exacta?"),
+    ("en_camino", "Ya estoy en camino"),
+    ("confirmado", "Confirmado"),
+    ("foto_problema", "¿Puedes enviar una foto del problema?"),
 ]
 
 POR_ROL = {

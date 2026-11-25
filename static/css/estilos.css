@@ -1768,3 +1768,19 @@ pre, .tabla-scroll, .tabla-act, .tabla-usuarios, .tabla-historial { overflow-x: 
     .solicitudes-container, .chat-caja { max-width: 1120px; margin-left: auto; margin-right: auto; }
 }
 
+/* Solicitud: contador, ejemplos y ubicación (bloque 3). */
+.contador-descripcion { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 4px 0 10px; }
+.ejemplos-descripcion { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip-ejemplo {
+    min-height: 32px;
+    border: 1px solid var(--borde, #ddd);
+    border-radius: 16px;
+    background: transparent;
+    color: inherit;
+    padding: 4px 10px;
+    font-size: 12px;
+    cursor: pointer;
+}
+.chip-ejemplo:focus-visible { outline: 2px solid var(--naranja); outline-offset: 2px; }
+.btn-ubicacion { min-height: 44px; margin: 8px 0; }
+

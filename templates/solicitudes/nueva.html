@@ -42,6 +42,15 @@
                     <small class="txt-s fs11" id="ayudaDescripcion">
                         Escribe al menos 40 caracteres: qué necesitas, dónde y cualquier detalle importante.
                     </small>
+                    <div class="contador-descripcion">
+                        <small class="txt-s fs11" id="contadorDescripcion" aria-live="polite">
+                            0 / 40 caracteres mínimos
+                        </small>
+                        <div class="ejemplos-descripcion" aria-label="Ejemplos de descripción">
+                            <button type="button" class="chip-ejemplo" data-ejemplo="0">Ejemplo: fuga de agua</button>
+                            <button type="button" class="chip-ejemplo" data-ejemplo="1">Ejemplo: instalación eléctrica</button>
+                        </div>
+                    </div>
 
                     <label for="{{ form.categoria.id_for_label }}">Categoría del servicio</label>
                     {{ form.categoria }}
@@ -84,8 +93,11 @@
                          aria-label="Mapa para marcar el punto del servicio"></div>
                     <small class="txt-s fs11" id="estadoUbicacion" aria-live="polite">
                         Haz clic en el mapa o arrastra el marcador para ajustar el punto exacto.
-                        Si el mapa falla, usa el botón de ubicación aproximada.
+                        También puedes usar tu ubicación actual; si el mapa falla, usa la ubicación aproximada.
                     </small>
+                    <button type="button" id="btnMiUbicacion" class="btn-hero-secundario btn-ubicacion">
+                        Usar mi ubicación actual
+                    </button>
                     <small class="error-campo dnon" id="error_ubicacion" aria-live="polite"></small>
                     {% include "usuarios/_errores.html" with campo=form.latitud %}
                     {% include "usuarios/_errores.html" with campo=form.longitud %}
@@ -170,11 +182,41 @@
     var estadoUbicacion = document.getElementById('estadoUbicacion');
     var avisoMapa = document.getElementById('avisoMapa');
     var sugerenciasDireccion = document.getElementById('sugerenciasDireccion');
+    var textareaDescripcion = document.getElementById('{{ form.descripcion.id_for_label }}');
+    var contadorDescripcion = document.getElementById('contadorDescripcion');
+    var minimoDescripcion = Number(textareaDescripcion.getAttribute('minlength')) || 40;
+    var ejemplosDescripcion = [
+        'Necesito revisar una fuga de agua en la cocina y cambiar la tubería principal antes de que siga filtrando.',
+        'Quiero instalar dos tomacorrientes nuevos en la sala y revisar que la instalación eléctrica esté segura.'
+    ];
+    var RADIO_ZONA_KM = 10;
 
     function dinero(valor) {
         if (valor === '' || valor === null || valor === undefined) { return ''; }
         return '$' + Number(valor).toLocaleString('es-CO', { maximumFractionDigits: 0 });
     }
+
+    // Contador en vivo y ejemplos editables: nadie envía un texto demasiado corto
+    // sin darse cuenta, y los ejemplos son solo sugerencias que se pueden cambiar.
+    function actualizarContadorDescripcion() {
+        var cantidad = (textareaDescripcion.value || '').trim().length;
+        var texto = cantidad + ' / ' + minimoDescripcion + ' caracteres mínimos';
+        texto += cantidad >= minimoDescripcion
+            ? ' · listo' : ' · faltan ' + (minimoDescripcion - cantidad);
+        contadorDescripcion.textContent = texto;
+        contadorDescripcion.classList.toggle('txt-ok', cantidad >= minimoDescripcion);
+    }
+
+    textareaDescripcion.addEventListener('input', actualizarContadorDescripcion);
+    document.querySelectorAll('[data-ejemplo]').forEach(function (boton) {
+        boton.addEventListener('click', function () {
+            textareaDescripcion.value = ejemplosDescripcion[Number(boton.dataset.ejemplo)];
+            textareaDescripcion.dispatchEvent(new Event('input'));
+            textareaDescripcion.dispatchEvent(new Event('blur'));
+            textareaDescripcion.focus();
+        });
+    });
+    actualizarContadorDescripcion();
 
     function activarPaso(numero) {
         pasos.forEach(function (paso) {
@@ -223,6 +265,35 @@
         inputLatitud.setAttribute('aria-invalid', 'false');
     }
 
+    function distanciaKm(lat1, lon1, lat2, lon2) {
+        var rad = Math.PI / 180;
+        var dLat = (lat2 - lat1) * rad;
+        var dLon = (lon2 - lon1) * rad;
+        var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+            Math.cos(lat1 * rad) * Math.cos(lat2 * rad) *
+            Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    // Aviso inmediato mientras se mueve el marcador; el servidor vuelve a validar.
+    function validarPuntoEnZona() {
+        if (!inputLatitud.value || !inputLongitud.value || !selectBarrio.value) { return true; }
+        var localidad = localidadesData.find(function (item) { return item.localidad === selectLocalidad.value; });
+        var barrio = localidad && localidad.barrios.find(function (item) { return item.nombre === selectBarrio.value; });
+        if (!barrio) { return true; }
+        var distancia = distanciaKm(
+            Number(inputLatitud.value), Number(inputLongitud.value), barrio.lat, barrio.lon
+        );
+        if (distancia > RADIO_ZONA_KM) {
+            mostrarErrorUbicacion(
+                'El punto queda a ' + Math.round(distancia) + ' km de ' + barrio.nombre +
+                '. Mueve el marcador o usa la ubicación aproximada del barrio.'
+            );
+            return false;
+        }
+        return true;
+    }
+
     function validarZona() {
         if (!selectLocalidad.value) {
             mostrarErrorUbicacion('Selecciona la localidad.');
@@ -237,7 +308,7 @@
             return false;
         }
         limpiarErrorUbicacion();
-        return true;
+        return validarPuntoEnZona();
     }
 
     pasos.forEach(function (paso) {
@@ -290,13 +361,21 @@
         estadoUbicacion.textContent = 'El mapa no cargó. Puedes usar la ubicación aproximada del barrio.';
     }
 
+    function sincronizarMarcador(mensaje) {
+        var punto = marcador.getLatLng();
+        // 'drag' actualiza los campos mientras se arrastra (tiempo real) y
+        // 'dragend' deja el mensaje final; ambos pasan la validación de zona.
+        inputLatitud.value = punto.lat.toFixed(6);
+        inputLongitud.value = punto.lng.toFixed(6);
+        limpiarErrorUbicacion();
+        validarPuntoEnZona();
+        estadoUbicacion.textContent = mensaje;
+    }
+
     function arrastrarMarcador() {
+        marcador.on('drag', function () { sincronizarMarcador('Ajustando el punto exacto…'); });
         marcador.on('dragend', function () {
-            var punto = marcador.getLatLng();
-            inputLatitud.value = punto.lat.toFixed(6);
-            inputLongitud.value = punto.lng.toFixed(6);
-            limpiarErrorUbicacion();
-            estadoUbicacion.textContent = 'Punto exacto marcado. Puedes arrastrar el marcador para ajustarlo.';
+            sincronizarMarcador('Punto exacto marcado. Puedes arrastrar el marcador para ajustarlo.');
         });
     }
 
@@ -312,6 +391,7 @@
         inputLatitud.value = Number(lat).toFixed(6);
         inputLongitud.value = Number(lon).toFixed(6);
         limpiarErrorUbicacion();
+        validarPuntoEnZona();
     }
 
     if (typeof L === 'undefined') {
@@ -332,12 +412,19 @@
         });
     }
 
-    function actualizarSugerencias(barrio, localidad) {
+    function actualizarSugerencias(barrio, localidad, referencia) {
         sugerenciasDireccion.innerHTML = '';
-        if (!barrio) { return; }
+        if (!barrio || !localidad) { return; }
+        var lat = referencia ? Number(referencia.dataset ? referencia.dataset.lat : referencia.lat) : 0;
+        var lon = referencia ? Number(referencia.dataset ? referencia.dataset.lon : referencia.lon) : 0;
+        // Bogotá: la latitud crece hacia el norte (calles) y la longitud hacia
+        // el occidente (carreras); se deriva un número plausible dentro del barrio.
+        var calle = isFinite(lat) && lat ? Math.max(1, Math.round((lat - 4.5) * 1000)) : 45;
+        var carrera = isFinite(lon) && lon
+            ? Math.max(1, Math.round((Math.abs(lon) - 74.0) * 1000)) : 15;
         [
-            'Carrera 15 # 45-32, ' + barrio,
-            'Calle 45 # 12-30, ' + barrio,
+            'Calle ' + calle + ', ' + barrio + ', ' + localidad,
+            'Carrera ' + carrera + ' # ' + calle + '-20, ' + barrio,
             barrio + ', ' + localidad
         ].forEach(function (valor) {
             var opcion = document.createElement('option');
@@ -381,7 +468,7 @@
     selectBarrio.addEventListener('change', function () {
         var opcion = selectBarrio.options[selectBarrio.selectedIndex];
         inputBarrio.value = selectBarrio.value;
-        actualizarSugerencias(selectBarrio.value, selectLocalidad.value);
+        actualizarSugerencias(selectBarrio.value, selectLocalidad.value, opcion);
         if (opcion && opcion.dataset.lat) {
             ubicarMarcador(parseFloat(opcion.dataset.lat), parseFloat(opcion.dataset.lon));
             estadoUbicacion.textContent = 'Ubicación aproximada de ' + selectBarrio.value +
@@ -401,6 +488,25 @@
         if (mapaLoc) {
             mapaLoc.setView([parseFloat(opcion.dataset.lat), parseFloat(opcion.dataset.lon)], 14);
         }
+    });
+
+    // Geolocalización del dispositivo: solo se pide al pulsar el botón y nunca
+    // se guarda sin la confirmación de la persona en el mapa.
+    document.getElementById('btnMiUbicacion').addEventListener('click', function () {
+        if (!navigator.geolocation) {
+            mostrarErrorUbicacion('Tu navegador no permite usar la ubicación. Marca el punto en el mapa.');
+            return;
+        }
+        estadoUbicacion.textContent = 'Obteniendo tu ubicación actual…';
+        navigator.geolocation.getCurrentPosition(function (posicion) {
+            var lat = posicion.coords.latitude;
+            var lon = posicion.coords.longitude;
+            ubicarMarcador(lat, lon);
+            if (mapaLoc) { mapaLoc.setView([lat, lon], 16); }
+            estadoUbicacion.textContent = 'Ubicación actual marcada. Arrastra el marcador si necesitas ajustarla.';
+        }, function () {
+            mostrarErrorUbicacion('No pudimos obtener tu ubicación. Marca el punto en el mapa o usa la ubicación aproximada.');
+        }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 });
     });
 
     formSolicitud.addEventListener('submit', function (evento) {

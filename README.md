@@ -291,6 +291,57 @@ Pruebas de esta fase:
 - `mensajeria/test_respuestas_rapidas.py`: respuestas rapidas por rol.
 - `solicitudes/test_historial_pdf.py`: PDF, filtros, permisos y limite de descargas.
 
+## Bloques 1 a 6 (auditoria final)
+
+Resumen por bloque (commits locales en `revision-seguridad`, sin push):
+
+| Bloque | Commit | Archivos principales | Que se verifico |
+| --- | --- | --- | --- |
+| 1 | `bf8d937` | `config/settings.py`, `templates/usuarios/registro.html`, `static/js/validacion.js` | Mapa sin 403, confirmacion de contrasena, avisos de red/servidor y fortaleza en vivo. |
+| 2 | `e8d5cce` | `static/css/estilos.css`, plantillas de registro/solicitud/chat | Sin scroll horizontal a 320 px, CTA unica, progreso y estados de carga. |
+| 3 | `0e2ec0d` | `templates/solicitudes/nueva.html`, `static/css/estilos.css`, `solicitudes/test_solicitud_mejoras.py` | Contador de 40 caracteres, ejemplos, sugerencias por barrio, arrastre y geolocalizacion, validacion de zona. |
+| 4 | `02cfaed` | `usuarios/validadores.py`, `usuarios/forms.py`, `usuarios/models.py`, `static/js/foto_perfil.js`, `usuarios/test_foto_y_fortaleza.py` | Solo JPG/PNG/WebP de hasta 5 MB, recorte a cuadro, foto obligatoria para trabajador y fortaleza de cuatro niveles. |
+| 5 | `43170d8` | `mensajeria/respuestas.py`, `templates/_ayuda.html`, `usuarios/test_ayuda_faq.py` | Frases exactas en el chat y FAQ de solicitar, verificar, pagos, recuperar clave y fallos. |
+| 6 | este bloque | `solicitudes/historial.py`, `solicitudes/test_historial_pdf.py` | PDF con logo vectorial, titular y correo, fecha de generacion, tabla y filtros por rango. |
+
+**Dependencias nuevas:** ninguna. Se reutilizan Django, ReportLab y Pillow ya
+presentes en `requirements.txt`. Leaflet y los tiles de OpenStreetMap se sirven
+sin claves de API.
+
+**Variables de entorno nuevas:** ninguna. Las ya documentadas en `.env.example`
+siguen siendo las unicas necesarias (`SECRET_KEY`, `DEBUG`, base de datos y,
+si se usa verificacion facial o push, las claves de Face++ y Firebase). Los
+limites `ZONA_RADIO_KM`, `DESCRIPCION_MINIMA`, `MAX_FILAS_EXPORTACION` y
+`EXPORTACIONES_POR_MINUTO` son constantes de codigo, no secretos.
+
+**Como probar cada punto:**
+
+1. `python manage.py test` (673 pruebas) y `python manage.py check`.
+2. Registro: abrir `/registro`, dejar "Confirmar contrasena" vacia y escribir
+   solo 8 caracteres: cada campo muestra su error; escribir 10+ con mayuscula,
+   minuscula, numero y simbolo muestra "Excelente".
+3. Solicitud: entrar a `/solicitudes/nueva` con `cliente@cambell.com` /
+   `Cliente1234!`; pulsar un ejemplo de descripcion, elegir Chapinero/Marly,
+   arrastrar el marcador y usar "Usar mi ubicacion actual". El punto fuera de
+   10 km muestra un aviso antes de continuar.
+4. Perfil: `/perfil/editar`, subir un JPG/PNG/WebP grande: se ve la vista previa
+   recortada; un GIF o PDF se rechaza con mensaje junto al campo.
+5. Chat y FAQ: en `/solicitudes/1/mensajes` estan las cuatro respuestas rapidas;
+   el boton "?" abre la FAQ en cualquier pagina, con "Hablar con soporte".
+6. Historial: `/mis-solicitudes/historial`, filtrar por `desde`/`hasta` y pulsar
+   "Descargar PDF": el documento trae logo, datos del titular, fecha, tabla y
+   solo las filas del rango elegido.
+7. Seguridad: `DEBUG=False python manage.py check --deploy`,
+   `python manage.py makemigrations --check --dry-run`,
+   `bandit -q -r anuncios config mensajeria pagos panel_admin recomendacion seguridad solicitudes tareas usuarios`,
+   `pip-audit --local` y `pip-audit -r requirements.txt`.
+
+**Decisiones ambiguas:** la direccion sugerida se calcula a partir de las
+coordenadas del barrio del catalogo (no hay geocodificador gratuito
+configurado); el radio de cobertura es 10 km; el logo del PDF es vectorial para
+no depender de archivos externos; las respuestas rapidas se reparten por rol;
+y no existe pantalla de prueba que retirar (solo comandos CLI de demostracion).
+
 ## Pendientes reales
 El codigo de las fases 1 y 2 esta completo y funciona sin servicios externos obligatorios.
 Las APIs externas ya estan integradas; solo falta validarlas con datos reales:

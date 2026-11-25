@@ -14,6 +14,7 @@ from django.contrib import messages
 from django.http import HttpResponse
 from django.shortcuts import redirect
 from django.utils import timezone
+from reportlab.graphics.shapes import Drawing, Rect, String
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import ParagraphStyle
@@ -144,6 +145,34 @@ def _fila(solicitud, para_trabajador):
     ]
 
 
+def construir_logo():
+    """Logo vectorial de Cambell: cuadro naranja con la “C” y el nombre al lado.
+
+    Se dibuja con ReportLab para no depender de archivos de imagen ni de
+    servicios externos; el PDF queda igual en cualquier entorno.
+    """
+    marca = Drawing(34, 34)
+    marca.add(Rect(0, 0, 34, 34, rx=7, ry=7, fillColor=NARANJA, strokeColor=None))
+    marca.add(String(
+        17, 9, "C", fontName="Helvetica-Bold", fontSize=22,
+        fillColor=colors.white, textAnchor="middle",
+    ))
+    estilo_nombre = ParagraphStyle(
+        "logo-nombre", fontName="Helvetica-Bold", fontSize=22,
+        textColor=NARANJA, leading=26,
+    )
+    estilo_slogan = ParagraphStyle(
+        "logo-slogan", fontName="Helvetica-Oblique", fontSize=9,
+        textColor=colors.HexColor("#6B6B6B"), leading=12,
+    )
+    return Table(
+        [[marca, Paragraph(MARCA, estilo_nombre)],
+         ["", Paragraph(SLOGAN, estilo_slogan)]],
+        colWidths=[34, 250],
+        rowHeights=[34, 14],
+    )
+
+
 def generar_pdf(solicitudes, titulo, filtros, usuario, para_trabajador=False):
     """Devuelve el PDF en bytes con el historial ya filtrado."""
     registros = list(solicitudes)
@@ -159,8 +188,6 @@ def generar_pdf(solicitudes, titulo, filtros, usuario, para_trabajador=False):
     gris = colors.HexColor("#6B6B6B")
     texto = colors.HexColor("#1A1A1A")
 
-    estilo_marca = ParagraphStyle("marca", fontName="Helvetica-Bold", fontSize=22, textColor=NARANJA, leading=26)
-    estilo_slogan = ParagraphStyle("slogan", fontName="Helvetica-Oblique", fontSize=10, textColor=gris, leading=13)
     estilo_titulo = ParagraphStyle("titulo", fontName="Helvetica-Bold", fontSize=15, textColor=texto, leading=19)
     estilo_celda = ParagraphStyle("celda", fontName="Helvetica", fontSize=8, textColor=texto, leading=10)
     estilo_encabezado = ParagraphStyle(
@@ -172,8 +199,7 @@ def generar_pdf(solicitudes, titulo, filtros, usuario, para_trabajador=False):
         return Paragraph(escapar_xml(str(valor)), estilo)
 
     elementos = [
-        Paragraph(MARCA, estilo_marca),
-        Paragraph(SLOGAN, estilo_slogan),
+        construir_logo(),
         Spacer(1, 10),
         Paragraph(escapar_xml(titulo), estilo_titulo),
         Spacer(1, 6),
@@ -181,6 +207,7 @@ def generar_pdf(solicitudes, titulo, filtros, usuario, para_trabajador=False):
     encabezado = Table(
         [
             [celda("Titular"), celda(usuario.nombre)],
+            [celda("Correo"), celda(usuario.correo or "-")],
             [celda("Periodo"), celda(_periodo(filtros))],
             [celda("Generado"), celda(timezone.localtime().strftime("%d/%m/%Y %H:%M"))],
             [celda("Registros"), celda(total)],

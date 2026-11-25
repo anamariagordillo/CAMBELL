@@ -15,14 +15,14 @@ correcciones aplicadas, las verificaciones ejecutadas y lo que queda pendiente.
 
 | Verificación | Resultado |
 | --- | --- |
-| Suite de pruebas | **607 pruebas OK** |
+| Suite de pruebas | **673 pruebas OK** |
 | `python manage.py check --deploy` (DEBUG=False, SECRET_KEY larga) | **Sin advertencias** |
 | `bandit` (código de la aplicación) | **0 hallazgos MEDIUM/HIGH**; solo LOW revisados y aceptados |
 | `pip-audit --local` | **Sin vulnerabilidades conocidas** |
 | `pip-audit -r requirements.txt` | **Sin vulnerabilidades conocidas** |
 
 Las pruebas se ejecutaron antes y después de cada lote. La línea base era de 455
-pruebas; al final quedaron 607.
+pruebas; al final quedaron 673 (incluye las mejoras de los bloques 1 a 6).
 
 ## 2. Cómo reproducir las verificaciones
 
@@ -81,7 +81,7 @@ pip-audit -r requirements.txt
 ### 3.3 Medias
 
 - **M-01 — Transporte y cookies.** HTTPS obligatorio, cookies `Secure`, HSTS,
-  `nosniff`, `Referrer-Policy: same-origin` y `X-Frame-Options: DENY` fuera de
+  `nosniff`, `Referrer-Policy: strict-origin-when-cross-origin` (bloque 1: envía solo el origen para que OSM acepte los tiles, sin ruta ni datos) y `X-Frame-Options: DENY` fuera de
   desarrollo. `SECURE_PROXY_SSL_HEADER` solo se activa de forma explícita.
   Commit: `ab6a094`.
 - **M-02 — Fuerza bruta distribuida por cuenta.** Límite de intentos fallidos
@@ -348,11 +348,12 @@ El inventario quedó en 86 historias activas: 75 originales + 13 nuevas - `HU-C0
 ### Verificación final
 
 ```bash
-python manage.py test                    # 644 pruebas OK
+python manage.py test                    # 673 pruebas OK
 python manage.py check                   # sin issues
 python manage.py check --deploy          # solo advertencias de entorno esperadas
 python manage.py makemigrations --check --dry-run   # sin cambios pendientes
-bandit -q -r .                           # sin hallazgos Medium/High
+bandit -q -r anuncios config mensajeria pagos panel_admin recomendacion seguridad solicitudes tareas usuarios
+                                         # sin hallazgos Medium/High (`-r .` incluye el .venv y da falsos positivos)
 pip-audit --local                        # sin vulnerabilidades
 pip-audit -r requirements.txt            # sin vulnerabilidades
 ```
@@ -361,3 +362,21 @@ Las pruebas nuevas cubren, entre otros: error visible por campo y longitud
 mínima de 40, precio por categoría leído de la base, punto lejano rechazado,
 aviso del mapa en el HTML, respuestas rápidas separadas por rol, descarga PDF
 por dueño, filtros conservados en el enlace y límite de descargas seguidas.
+
+## 9. Bloques 1 a 6 (auditoría final)
+
+| Bloque | Commit | Cambio principal |
+| --- | --- | --- |
+| 1 | `bf8d937` | Referrer policy para OSM, confirmación de contraseña y errores visibles en registro. |
+| 2 | `e8d5cce` | Diseño mobile-first desde 320 px, progreso y estados de carga/vacío/error. |
+| 3 | `0e2ec0d` | Contador y ejemplos de descripción, sugerencias por barrio/localidad, marcador en tiempo real y validación de zona en cliente. |
+| 4 | `02cfaed` | Foto de perfil solo JPG/PNG/WebP (5 MB) con vista previa y recorte; fortaleza Mala/Débil/Segura/Excelente con requisitos pendientes. |
+| 5 | `43170d8` | Respuestas rápidas con las cuatro frases pedidas y FAQ con recuperación de contraseña y qué hacer si algo falla. |
+| 6 | (este bloque) | Logo vectorial en el PDF del historial, correo del titular y comprobación del rango de fechas en el documento. |
+
+Decisiones documentadas: no hay API de geocodificación gratuita configurada, así
+que la dirección sugerida se deriva de las coordenadas del barrio del catálogo;
+el radio de zona es `ZONA_RADIO_KM = 10`, igual en cliente y servidor; el logo
+del PDF se dibuja con ReportLab (sin archivos ni servicios externos); las
+respuestas rápidas se reparten por rol para que cada frase sea coherente con
+quien la escribe; y no se añadieron dependencias ni variables de entorno.

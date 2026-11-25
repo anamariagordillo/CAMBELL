@@ -1,13 +1,17 @@
 """Pruebas de exportación PDF de los historiales (HU-C17 y HU-T21)."""
 from datetime import timedelta
+from unittest.mock import patch
 
 from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
+from reportlab.graphics.shapes import Drawing
+from reportlab.platypus import Paragraph, Table
 
 from usuarios.models import EstadoVerificacion, Rol, Usuario
 
+from . import historial
 from .models import CategoriaServicio, EstadoSolicitud, Solicitud
 
 PASSWORD = "Admin1234!"
@@ -18,6 +22,46 @@ def crear_usuario(correo, rol, **extra):
         correo, PASSWORD, nombre=correo.split("@")[0], rol=rol,
         estado_verificacion=EstadoVerificacion.APROBADO, **extra,
     )
+
+
+def _textos(flowables):
+    """Junta el texto de párrafos y celdas sin depender de leer el PDF binario."""
+    textos = []
+    for elemento in flowables:
+        if isinstance(elemento, Paragraph):
+            textos.append(elemento.text)
+        elif isinstance(elemento, Table):
+            for fila in elemento._cellvalues:
+                for celda in fila:
+                    textos.extend(_textos(celda if isinstance(celda, (list, tuple)) else [celda]))
+    return textos
+
+
+def _tiene_logo(flowables):
+    for elemento in flowables:
+        if isinstance(elemento, Drawing):
+            return True
+        if isinstance(elemento, Table):
+            for fila in elemento._cellvalues:
+                for celda in fila:
+                    if _tiene_logo(celda if isinstance(celda, (list, tuple)) else [celda]):
+                        return True
+    return False
+
+
+def _elementos_al_generar(funcion):
+    """Captura los flowables que ReportLab va a dibujar, sin alterar el resultado."""
+    original = historial.SimpleDocTemplate.build
+    capturados = {}
+
+    def build(self, elementos, *args, **kwargs):
+        # ReportLab consume la lista de flowables: se guarda una copia.
+        capturados["elementos"] = list(elementos)
+        return original(self, elementos, *args, **kwargs)
+
+    with patch.object(historial.SimpleDocTemplate, "build", build):
+        funcion()
+    return capturados["elementos"]
 
 
 @override_settings(EXPORTACIONES_POR_MINUTO=10)
@@ -106,3 +150,43 @@ class HistorialPdfTests(TestCase):
         self.assertEqual(primera.status_code, 200)
         segunda = self.client.get(self.url_cliente)
         self.assertRedirects(segunda, reverse("solicitudes:historial_cliente"))
+
+    def test_el_pdf_lleva_logo_datos_del_usuario_y_fecha_de_generacion(self):
+        self.client.force_login(self.cliente)
+        elementos = _elementos_al_generar(lambda: self.client.get(self.url_cliente))
+        textos = _textos(elementos)
+        self.assertTrue(_tiene_logo(elementos))
+        self.assertIn("Cambell", textos)
+        self.assertIn(self.cliente.nombre, textos)
+        self.assertIn(self.cliente.correo, textos)
+        self.assertRegex(" ".join(textos), r"\d{2}/\d{2}/\d{4} \d{2}:\d{2}")
+        self.assertIn("Todo el historial", textos)
+
+    def test_la_tabla_del_pdf_tiene_fecha_servicio_persona_estado_y_valor(self):
+        self.client.force_login(self.cliente)
+        elementos = _elementos_al_generar(lambda: self.client.get(self.url_cliente))
+        textos = _textos(elementos)
+        for encabezado in ("Creado", "Servicio", "Trabajador", "Estado", "Precio"):
+            with self.subTest(encabezado=encabezado):
+                self.assertIn(encabezado, textos)
+        self.assertIn("Reparar la fuga de agua del baño principal", textos)
+        self.assertIn("Completada", textos)
+        self.assertIn("$75,000", textos)
+
+    def test_el_rango_de_fechas_tambien_filtra_el_pdf(self):
+        antigua = Solicitud.objects.create(
+            descripcion="Revisión antigua de la instalación",
+            categoria=CategoriaServicio.ELECTRICIDAD,
+            cliente=self.cliente,
+            trabajador=self.trabajador,
+            estado=EstadoSolicitud.COMPLETADA,
+            precio_ofertado=20000,
+            fecha_creacion=timezone.now() - timedelta(days=10),
+        )
+        self.client.force_login(self.cliente)
+        url = self.url_cliente + "?desde=" + timezone.localdate().isoformat()
+        elementos = _elementos_al_generar(lambda: self.client.get(url))
+        textos = _textos(elementos)
+        self.assertIn("Reparar la fuga de agua del baño principal", textos)
+        self.assertNotIn(antigua.descripcion, textos)
+        self.assertIn(timezone.localdate().strftime("%d/%m/%Y"), " ".join(textos))

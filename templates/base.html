@@ -4,6 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block titulo %}Cambell - Trabajo técnico confiable{% endblock %}</title>
+    <script>
+        /* Se aplica antes de pintar para evitar el destello del tema equivocado. */
+        try {
+            document.documentElement.setAttribute(
+                'data-tema', localStorage.getItem('cambell-tema') || 'oscuro'
+            );
+        } catch (error) {
+            document.documentElement.setAttribute('data-tema', 'oscuro');
+        }
+    </script>
     <link rel="stylesheet" href="{% static 'css/estilos.css' %}">
     <script src="{% static 'js/tema.js' %}" defer></script>
     <script src="{% static 'js/validacion.js' %}" defer></script>

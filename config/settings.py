@@ -122,7 +122,11 @@ SECURE_HSTS_INCLUDE_SUBDOMAINS = _bool(
 )
 SECURE_HSTS_PRELOAD = _bool(os.getenv("SECURE_HSTS_PRELOAD"), not DEBUG)
 SECURE_CONTENT_TYPE_NOSNIFF = True
-SECURE_REFERRER_POLICY = "same-origin"
+# OpenStreetMap exige un Referer o User-Agent válido en cada tile. El navegador
+# no puede cambiar el User-Agent, así que enviamos solo el origen (sin ruta ni
+# datos del usuario) a los dominios externos. Con "same-origin" los tiles
+# llegaban sin identificación y el proveedor respondía 403.
+SECURE_REFERRER_POLICY = "strict-origin-when-cross-origin"
 X_FRAME_OPTIONS = "DENY"
 
 # Si hay un proxy inverso que termina el HTTPS, hay que confiar en su cabecera

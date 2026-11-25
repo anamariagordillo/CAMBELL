@@ -22,8 +22,10 @@
                 <span class="paso-linea" id="etiquetaPaso">Paso 1 de 3 · Datos básicos</span>
             </div>
 
-            <form method="post" action="{% url 'usuarios:registro' %}" enctype="multipart/form-data" id="formRegistro" data-validar>
+            <form method="post" action="{% url 'usuarios:registro' %}" enctype="multipart/form-data" id="formRegistro"
+                  data-validar data-ajax novalidate>
                 {% csrf_token %}
+                <div id="errorPaso" class="banner-error dnon" role="alert" aria-live="assertive"></div>
 
                 <!-- PASO 1: datos básicos -->
                 <div class="paso activo" id="paso1">
@@ -310,9 +312,56 @@
         var pw = document.getElementById('pwRegistro');
         var cp = document.getElementById('confirmPassword');
         var err = document.getElementById('errorConfirmacion');
-        if (!pw.value || !cp.value) { err.classList.add('dnon'); return; }
-        if (pw.value !== cp.value) err.classList.remove('dnon');
-        else err.classList.add('dnon');
+        var errorJS = document.getElementById('error_confirm_password');
+        // Un campo vacío todavía no es un error de coincidencia: solo se avisa
+        // como obligatorio al continuar o al enviar.
+        if (!pw.value || !cp.value) {
+            err.classList.add('dnon');
+            if (errorJS) { errorJS.textContent = ''; errorJS.classList.add('dnon'); }
+            cp.setAttribute('aria-invalid', 'false');
+            return;
+        }
+        var coincide = pw.value === cp.value;
+        err.classList.toggle('dnon', coincide);
+        if (errorJS && !coincide) {
+            errorJS.textContent = 'Las contraseñas no coinciden.';
+            errorJS.classList.remove('dnon');
+        }
+        cp.setAttribute('aria-invalid', coincide ? 'false' : 'true');
+    }
+
+    function mostrarAviso(mensaje) {
+        var banner = document.getElementById('errorPaso');
+        banner.textContent = mensaje || '';
+        banner.classList.toggle('dnon', !mensaje);
+        if (mensaje) { banner.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+    }
+
+    function etiquetaDe(campo) {
+        var hermano = campo.previousElementSibling;
+        while (hermano && hermano.tagName !== 'LABEL' && hermano.tagName !== 'LEGEND') {
+            hermano = hermano.previousElementSibling;
+        }
+        return hermano ? hermano.textContent.trim() : (campo.name || 'Este campo');
+    }
+
+    function erroresDelPaso(paso) {
+        var campos = paso.querySelectorAll('input, select, textarea');
+        var mensajes = [];
+        for (var i = 0; i < campos.length; i++) {
+            var campo = campos[i];
+            if (campo.disabled || campo.type === 'hidden') { continue; }
+            var vacio = campo.type === 'file' ? !campo.files.length : !campo.value.trim();
+            var invalido = campo.getAttribute('aria-invalid') === 'true' ||
+                (campo.required && vacio) || !campo.checkValidity();
+            if (!invalido) { continue; }
+            var detalle = vacio
+                ? 'es obligatorio'
+                : (campo.getAttribute('data-mensaje') || campo.title || 'revisa el formato');
+            mensajes.push(etiquetaDe(campo) + ': ' + detalle);
+            campo.setAttribute('aria-invalid', 'true');
+        }
+        return mensajes;
     }
 
     // Activa (o desactiva) los campos de un bloque. Los campos desactivados no se envían,
@@ -352,22 +401,33 @@
 
     function siguientePaso() {
         var pasoActual = document.querySelector('.paso.activo');
+        // Marca cada campo con su mensaje (validacion.js escucha 'blur') y
+        // resume los fallos en un aviso visible: el botón nunca queda mudo.
         var camposPaso = pasoActual.querySelectorAll('input, select, textarea');
         for (var i = 0; i < camposPaso.length; i++) {
-            var campo = camposPaso[i];
-            if (campo.disabled || campo.type === 'file') continue;
-            if (!campo.checkValidity()) { campo.reportValidity(); return; }
+            if (!camposPaso[i].disabled) { camposPaso[i].dispatchEvent(new Event('blur')); }
         }
+        var fallos = erroresDelPaso(pasoActual);
+        if (fallos.length) {
+            mostrarAviso('No pudimos continuar. Revisa: ' + fallos.join('; ') + '.');
+            return;
+        }
+        mostrarAviso('');
 
         if (pasoActual.id === 'paso1') {
             var pw = document.getElementById('pwRegistro');
             var cp = document.getElementById('confirmPassword');
-            if (pw.value !== cp.value) {
-                document.getElementById('errorConfirmacion').classList.remove('dnon');
-                cp.reportValidity();
+            validarConfirmacion();
+            if (pw.value && cp.value && pw.value !== cp.value) {
+                mostrarAviso('No pudimos continuar. Confirmar contraseña: las contraseñas no coinciden.');
+                cp.focus();
                 return;
             }
-            if (!rolActual()) { alert('Selecciona un rol para continuar.'); return; }
+            if (!rolActual()) {
+                mostrarAviso('No pudimos continuar. Rol: selecciona Cliente, Trabajador o Aliado comercial.');
+                document.getElementById('rolSelect').focus();
+                return;
+            }
             aplicarRol();
             document.getElementById('paso1').classList.remove('activo');
             document.getElementById('paso2').classList.add('activo');
@@ -383,6 +443,7 @@
     }
 
     function pasoAnterior() {
+        mostrarAviso('');
         var actual = document.querySelector('.paso.activo').id;
         if (actual === 'paso3') {
             document.getElementById('paso3').classList.remove('activo');
@@ -404,10 +465,69 @@
     window.addEventListener('DOMContentLoaded', function () {
         CONTENEDORES.forEach(function (id) { setRequeridos(id, false); });
         ajustarDocumento();
+        validarConfirmacion();
         var sel = document.getElementById('rolSelect');
         if (sel && sel.value) {
             document.getElementById('etiquetaPaso').textContent = 'Paso 1 de ' + totalPasos() + ' · Datos básicos';
         }
+
+        // Envío con avisos: validacion.js ya revisó los campos antes de emitir
+        // este evento. Si la red o el servidor fallan, se ve un mensaje claro.
+        var form = document.getElementById('formRegistro');
+        form.addEventListener('cambell:enviar', function () {
+            var botones = form.querySelectorAll('button[type="submit"]');
+            var anterior = [];
+            for (var i = 0; i < botones.length; i++) {
+                anterior.push(botones[i].textContent);
+                botones[i].disabled = true;
+                botones[i].textContent = 'Enviando…';
+            }
+            mostrarAviso('Enviando el registro…');
+            document.getElementById('errorPaso').classList.remove('dnon');
+
+            fetch(form.action, {
+                method: 'POST',
+                body: new FormData(form),
+                credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'fetch' }
+            }).then(function (respuesta) {
+                if (respuesta.redirected) { window.location.assign(respuesta.url); return null; }
+                if (respuesta.status >= 500) {
+                    throw new Error('El servidor tuvo un problema temporal.');
+                }
+                if (!respuesta.ok) { throw new Error('No pudimos enviar el formulario.'); }
+                return respuesta.text();
+            }).then(function (html) {
+                if (html === null) { return; }
+                var doc = new DOMParser().parseFromString(html, 'text/html');
+                var errores = doc.querySelectorAll('.error-campo');
+                var avisos = [];
+                for (var i = 0; i < errores.length; i++) {
+                    if (errores[i].textContent.trim()) { avisos.push(errores[i].textContent.trim()); }
+                }
+                if (!avisos.length) {
+                    avisos.push('Revisa los datos marcados e inténtalo de nuevo.');
+                }
+                var paso = form.querySelector('.paso.activo');
+                var campos = paso.querySelectorAll('input, select, textarea');
+                for (var j = 0; j < campos.length; j++) {
+                    if (campos[j].getAttribute('aria-invalid') === 'true') {
+                        campos[j].focus();
+                        break;
+                    }
+                }
+                mostrarAviso('No pudimos crear la cuenta. ' + avisos.slice(0, 5).join(' ') +
+                    ' Vuelve a intentarlo después de corregirlos.');
+            }).catch(function (error) {
+                mostrarAviso('No pudimos conectar con Cambell (' + error.message +
+                    '). Revisa tu conexión e inténtalo de nuevo; tus datos siguen en el formulario.');
+            }).finally(function () {
+                for (var i = 0; i < botones.length; i++) {
+                    botones[i].disabled = false;
+                    botones[i].textContent = anterior[i];
+                }
+            });
+        });
     });
 </script>
 {% endblock %}

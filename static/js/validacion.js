@@ -125,7 +125,9 @@
         var igualA = campo.getAttribute('data-igual-a');
         if (igualA) {
             var otro = document.getElementById(igualA);
-            if (otro && valor !== otro.value) {
+            // Solo se compara cuando ambas contraseñas tienen algo escrito: un
+            // campo vacío se avisa como obligatorio, nunca como "no coincide".
+            if (otro && valor && otro.value && valor !== otro.value) {
                 return marcar(campo, Mensajes.igual, mostrar);
             }
         }
@@ -160,10 +162,17 @@
             }
         ];
         var puntos = requisitos.filter(function (r) { return r.listo; }).length;
-        var etiquetas = ['Mala', 'Débil', 'Aceptable', 'Segura', 'Excelente'];
+        // Cuatro niveles pedidos por el equipo: Mala, Débil, Segura y Excelente.
+        var niveles = ['Mala', 'Débil', 'Segura', 'Excelente'];
+        var indice = puntos <= 1 ? 0 : puntos === 2 ? 1 : puntos === 3 ? 2 : 3;
         var pendientes = requisitos.filter(function (r) { return !r.listo; })
             .map(function (r) { return r.pendiente; });
-        return { puntos: puntos, etiqueta: etiquetas[puntos], pendientes: pendientes };
+        return {
+            puntos: puntos,
+            nivel: indice + 1,
+            etiqueta: niveles[indice],
+            pendientes: pendientes
+        };
     }
     window.cambellFortaleza = medirFortaleza;
 
@@ -173,7 +182,7 @@
         var textoElemento = document.getElementById(id + '-texto');
         var resultado = medirFortaleza(campo.value || '');
         for (var i = 0; i < barras.length; i++) {
-            barras[i].className = i < resultado.puntos ? 'activa nivel' + resultado.puntos : '';
+            barras[i].className = i < resultado.nivel ? 'activa nivel' + resultado.nivel : '';
         }
         if (textoElemento) {
             textoElemento.textContent = resultado.puntos === 4
@@ -200,6 +209,18 @@
         }
     }
 
+    function validarFormulario(formulario) {
+        var primero = null;
+        var camposFormulario = camposDe(formulario);
+        for (var i = 0; i < camposFormulario.length; i++) {
+            if (!validarCampo(camposFormulario[i], true) && !primero) {
+                primero = camposFormulario[i];
+            }
+        }
+        return primero;
+    }
+    window.cambellValidarFormulario = validarFormulario;
+
     function enlazar() {
         marcarErroresDelServidor();
         var formularios = document.querySelectorAll('form[data-validar]');
@@ -220,16 +241,21 @@
                     })(campos[i]);
                 }
                 formulario.addEventListener('submit', function (evento) {
-                    var primero = null;
-                    var camposFormulario = camposDe(formulario);
-                    for (var i = 0; i < camposFormulario.length; i++) {
-                        if (!validarCampo(camposFormulario[i], true) && !primero) {
-                            primero = camposFormulario[i];
-                        }
-                    }
+                    var primero = validarFormulario(formulario);
                     if (primero) {
                         evento.preventDefault();
                         primero.focus();
+                        return;
+                    }
+                    // Los formularios con data-ajax delegan el envío a su propio
+                    // script para poder mostrar errores de red/servidor sin
+                    // abandonar la pantalla. La validación ya terminó aquí.
+                    if (formulario.hasAttribute('data-ajax')) {
+                        evento.preventDefault();
+                        formulario.dispatchEvent(new CustomEvent('cambell:enviar', {
+                            bubbles: true,
+                            detail: { formulario: formulario }
+                        }));
                     }
                 });
             })(formularios[f]);

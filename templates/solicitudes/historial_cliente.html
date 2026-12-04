@@ -4,7 +4,11 @@
 
 {% block contenido %}
     <section class="solicitudes-container">
-        <h2>Historial de servicios</h2>
+        <header class="page-cabecera">
+            <div class="page-cabecera__texto">
+                <h1>Historial de servicios</h1>
+            </div>
+        </header>
         <p class="txt-s fs13">Tus solicitudes terminadas, canceladas o en curso.</p>
 
         <form method="get" class="caja-filtros">
@@ -19,29 +23,30 @@
             </div>
             <div class="filtro-tabla">
                 <label for="filtroDesde">Desde</label>
-                <input type="date" name="desde" id="filtroDesde" value="{{ filtros.desde|date:'Y-m-d'|default_if_none:'' }}">
+                <input type="date" name="desde" id="filtroDesde" value="{{ filtros.desde|date:'Y-m-d'|default_if_none:'' }}" aria-label="Fecha desde">
             </div>
             <div class="filtro-tabla">
                 <label for="filtroHasta">Hasta</label>
-                <input type="date" name="hasta" id="filtroHasta" value="{{ filtros.hasta|date:'Y-m-d'|default_if_none:'' }}">
+                <input type="date" name="hasta" id="filtroHasta" value="{{ filtros.hasta|date:'Y-m-d'|default_if_none:'' }}" aria-label="Fecha hasta">
             </div>
-            <button type="submit" class="btn-hero-secundario dib wauto">Filtrar</button>
-            <a class="btn-hero-principal dib wauto"
+            <button type="submit" class="btn--secundario dib wauto">Filtrar</button>
+            <a class="btn dib wauto"
                href="{% url 'solicitudes:historial_cliente_pdf' %}{% if filtros.consulta %}?{{ filtros.consulta }}{% endif %}">
                 Descargar PDF
             </a>
         </form>
 
         {% if solicitudes %}
+            <div class="tabla-scroll">
             <table class="tabla-historial">
                 <tr>
-                    <th>Servicio</th>
-                    <th>Categoría</th>
-                    <th>Zona</th>
-                    <th>Trabajador</th>
-                    <th>Estado</th>
-                    <th>Calificación</th>
-                    <th>Pago</th>
+                    <th scope="col">Servicio</th>
+                    <th scope="col">Categoría</th>
+                    <th scope="col">Zona</th>
+                    <th scope="col">Trabajador</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col">Calificación</th>
+                    <th scope="col">Pago</th>
                 </tr>
                 {% for s in solicitudes %}
                     <tr>
@@ -79,8 +84,11 @@
                     </tr>
                 {% endfor %}
             </table>
+            </div>
         {% else %}
-            <p class="no-solicitudes">Aún no tienes servicios cerrados.</p>
+            <div class="vacio">
+                <p class="no-solicitudes">Aún no tienes servicios cerrados.</p>
+            </div>
         {% endif %}
     </section>
 {% endblock %}

@@ -8,12 +8,15 @@
 
 {% block contenido %}
     <section class="p4060 maxw900 mxa">
-        <h2>Mis métodos de pago</h2>
-
+        <header class="page-cabecera">
+            <div class="page-cabecera__texto">
+                <h1>Mis métodos de pago</h1>
+            </div>
+        </header>
         {% include "_mensajes.html" %}
 
         {% for m in metodos %}
-            <div class="sup br8 p1620 mb10">
+            <div class="tarjeta mb10">
                 <div class="dflex afs jcsb gap10">
                     <div>
                         <p class="fw600 m0">{{ m.titular }}</p>
@@ -48,18 +51,20 @@
                             {% for e in m.form_edicion.vencimiento.errors %}<small class="error-campo">{{ e }}</small>{% endfor %}
                         {% endif %}
 
-                        <button type="submit" class="btn-hero-principal dib wauto mt10">Guardar cambios</button>
+                        <button type="submit" class="btn dib wauto mt10">Guardar cambios</button>
                     </form>
                 </details>
 
                 <form method="post" action="{% url 'pagos:eliminar_metodo' m.id %}"
                       onsubmit="return confirm('¿Eliminar este método de pago?');" class="mt8">
                     {% csrf_token %}
-                    <button type="submit" class="btn-hero-secundario sup-err bdr-err wauto">Eliminar</button>
+                    <button type="submit" class="btn--peligro wauto">Eliminar</button>
                 </form>
             </div>
         {% empty %}
-            <p class="txt-s">Aún no tienes métodos de pago registrados.</p>
+            <div class="vacio">
+                <p class="txt-s">Aún no tienes métodos de pago registrados.</p>
+            </div>
         {% endfor %}
 
         <div class="pago-panel sup br16 p24 mt20">
@@ -120,7 +125,7 @@
                                        autocomplete="cc-name" autocapitalize="characters" spellcheck="false"
                                        placeholder="COMO APARECE EN LA TARJETA"
                                        value="{{ form.titular.value|default_if_none:'' }}"
-                                       aria-describedby="ayudaTitular errorTitularCliente"/>
+                                       aria-describedby="ayudaTitular errorTitularCliente" aria-label="Titular"/>
                                 <span class="pago-check" aria-hidden="true">✓</span>
                             </div>
                             <small class="pago-ayuda" id="ayudaTitular">Solo letras, tildes, ñ y espacios (máx. 26).</small>
@@ -134,7 +139,7 @@
                                 <input type="text" id="numeroTarjeta" name="numero" maxlength="19"
                                        inputmode="numeric" autocomplete="cc-number" spellcheck="false"
                                        placeholder="0000 0000 0000 0000"
-                                       aria-describedby="ayudaNumero errorNumeroCliente"/>
+                                       aria-describedby="ayudaNumero errorNumeroCliente" aria-label="Número de la tarjeta"/>
                                 <span class="pago-check" aria-hidden="true">✓</span>
                             </div>
                             <small class="pago-ayuda" id="ayudaNumero">Visa/Mastercard 16 dígitos; American Express 15.</small>
@@ -150,7 +155,7 @@
                                            inputmode="numeric" autocomplete="cc-exp" spellcheck="false"
                                            placeholder="MM/AA"
                                            value="{{ form.vencimiento.value|default_if_none:'' }}"
-                                           aria-describedby="errorVencimientoCliente"/>
+                                           aria-describedby="errorVencimientoCliente" aria-label="Vencimiento"/>
                                     <span class="pago-check" aria-hidden="true">✓</span>
                                 </div>
                                 <small class="error-campo pago-error-cliente" id="errorVencimientoCliente" aria-live="polite"></small>
@@ -163,7 +168,7 @@
                                     <input type="password" id="cvvTarjeta" name="cvv" maxlength="4"
                                            inputmode="numeric" autocomplete="cc-csc" spellcheck="false"
                                            placeholder="123"
-                                           aria-describedby="ayudaCvv errorCvvCliente"/>
+                                           aria-describedby="ayudaCvv errorCvvCliente" aria-label="CVV"/>
                                     <span class="pago-check" aria-hidden="true">✓</span>
                                 </div>
                                 <button type="button" class="pago-ojo" id="mostrarCvv"
@@ -180,7 +185,7 @@
                     El CVV se usa solo para validar la tarjeta y no se guarda ni se registra.
                 </p>
 
-                <button type="submit" id="btnGuardarPago" class="btn-hero-principal dib wauto mt10" disabled>
+                <button type="submit" id="btnGuardarPago" class="btn dib wauto mt10" disabled>
                     Guardar método de pago
                 </button>
             </form>

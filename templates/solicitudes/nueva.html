@@ -10,9 +10,13 @@
 
 {% block contenido %}
     <section class="auth-container">
-        <div class="auth-card maxw720">
-            <h2>Solicitar un servicio</h2>
-
+        <div class="auth-card solicitud-card">
+            <header class="page-cabecera">
+                <div class="page-cabecera__texto">
+                    <h1>Solicitar un servicio</h1>
+                    <p class="txt-s">Cuéntanos qué necesitas y te conectamos con un técnico cercano.</p>
+                </div>
+            </header>
             {% if form.errors %}
                 <div class="banner-error">
                     Revisa estos datos:
@@ -23,7 +27,21 @@
                 </div>
             {% endif %}
 
-            <div class="indicador-pasos">
+            <div class="stepper" aria-label="Progreso de la solicitud">
+                <ol class="stepper__lista">
+                    <li class="stepper__paso activo" data-indicador="1">
+                        <span class="stepper__num">1</span>
+                        <span class="stepper__texto">Describir</span>
+                    </li>
+                    <li class="stepper__paso" data-indicador="2">
+                        <span class="stepper__num">2</span>
+                        <span class="stepper__texto">Ubicación y detalles</span>
+                    </li>
+                    <li class="stepper__paso" data-indicador="3">
+                        <span class="stepper__num">3</span>
+                        <span class="stepper__texto">Confirmar y pagar</span>
+                    </li>
+                </ol>
                 <div class="barra-progreso" id="barraProgreso" aria-hidden="true">
                     <span class="activo"></span><span></span><span></span>
                 </div>
@@ -39,28 +57,31 @@
                     <label for="{{ form.descripcion.id_for_label }}">Descripción del trabajo</label>
                     {{ form.descripcion }}
                     {% include "usuarios/_errores.html" with campo=form.descripcion %}
-                    <small class="txt-s fs11" id="ayudaDescripcion">
-                        Escribe al menos 40 caracteres: qué necesitas, dónde y cualquier detalle importante.
-                    </small>
-                    <div class="contador-descripcion">
-                        <small class="txt-s fs11" id="contadorDescripcion" aria-live="polite">
-                            0 / 40 caracteres mínimos
-                        </small>
-                        <div class="ejemplos-descripcion" aria-label="Ejemplos de descripción">
-                            <button type="button" class="chip-ejemplo" data-ejemplo="0">Ejemplo: fuga de agua</button>
-                            <button type="button" class="chip-ejemplo" data-ejemplo="1">Ejemplo: instalación eléctrica</button>
+                    <div class="solicitud-ayuda-linea">
+                        <small class="txt-s fs12" id="ayudaDescripcion">Qué necesitas, dónde y cualquier detalle importante.</small>
+                        <small class="solicitud-contador" id="contadorDescripcion" aria-live="polite">0 / 40 mínimo</small>
+                    </div>
+
+                    <div class="sugerencias">
+                        <p class="sugerencias__titulo">Sugerencias</p>
+                        <div class="sugerencias__lista" aria-label="Ejemplos de descripción">
+                            <button type="button" class="chip-sugerencia" data-ejemplo="0" data-categoria="PLOMERIA">💧 Fuga de agua</button>
+                            <button type="button" class="chip-sugerencia" data-ejemplo="1" data-categoria="ELECTRICIDAD">⚡ Instalación eléctrica</button>
+                            <button type="button" class="chip-sugerencia" data-ejemplo="2" data-categoria="CERRAJERIA">🔑 Cerrajería</button>
                         </div>
                     </div>
 
                     <label for="{{ form.categoria.id_for_label }}">Categoría del servicio</label>
                     {{ form.categoria }}
                     {% include "usuarios/_errores.html" with campo=form.categoria %}
-                    <small class="txt-s fs11" id="textoPrecioSugerido">
-                        Elige una categoría para ver el precio mínimo y el rango sugerido.
-                    </small>
+                    <div class="precio-sugerido" id="precioSugerido">
+                        <p class="precio-sugerido__titulo">Referencia de precio</p>
+                        <p class="precio-sugerido__valor" id="textoPrecioSugerido">Elige una categoría para ver el precio mínimo y el rango sugerido.</p>
+                    </div>
 
-                    <div class="acciones-paso">
-                        <button type="button" class="btn-hero-principal" data-avanzar>Continuar</button>
+                    <div class="acciones-paso solicitud-card__acciones-inicial">
+                        <button type="button" class="btn" data-avanzar id="btnContinuarPaso1" disabled aria-disabled="true">Continuar</button>
+                        <a href="{% url 'solicitudes:mis_solicitudes' %}" class="btn--texto">Cancelar</a>
                     </div>
                 </div>
 
@@ -85,7 +106,7 @@
                     <div id="avisoMapa" class="aviso-mapa" role="alert" hidden>
                         <strong>El mapa no cargó.</strong>
                         Puedes seguir con la ubicación aproximada del barrio; si vuelve, arrastra el marcador.
-                        <button type="button" id="btnUbicacionAproximada" class="btn-hero-secundario">
+                        <button type="button" id="btnUbicacionAproximada" class="btn--secundario">
                             Usar ubicación aproximada del barrio
                         </button>
                     </div>
@@ -95,7 +116,7 @@
                         Haz clic en el mapa o arrastra el marcador para ajustar el punto exacto.
                         También puedes usar tu ubicación actual; si el mapa falla, usa la ubicación aproximada.
                     </small>
-                    <button type="button" id="btnMiUbicacion" class="btn-hero-secundario btn-ubicacion">
+                    <button type="button" id="btnMiUbicacion" class="btn--secundario btn-ubicacion">
                         Usar mi ubicación actual
                     </button>
                     <small class="error-campo dnon" id="error_ubicacion" aria-live="polite"></small>
@@ -111,8 +132,8 @@
                     </small>
 
                     <div class="acciones-paso">
-                        <button type="button" class="btn-hero-secundario" data-retroceder>Atrás</button>
-                        <button type="button" class="btn-hero-principal" data-avanzar>Continuar</button>
+                        <button type="button" class="btn--secundario" data-retroceder>Atrás</button>
+                        <button type="button" class="btn" data-avanzar>Continuar</button>
                     </div>
                 </div>
 
@@ -145,9 +166,9 @@
                     {{ form.latitud }}
                     {{ form.longitud }}
 
-                    <div class="acciones-paso">
-                        <button type="button" class="btn-hero-secundario" data-retroceder>Atrás</button>
-                        <button type="submit" class="btn-hero-principal" id="btnEnviar">Enviar solicitud</button>
+                    <div class="acciones-paso acciones-paso--final">
+                        <button type="submit" class="btn" id="btnEnviar">Enviar solicitud</button>
+                        <button type="button" class="btn--texto" data-retroceder>Atrás</button>
                     </div>
                 </div>
             </form>
@@ -187,8 +208,10 @@
     var minimoDescripcion = Number(textareaDescripcion.getAttribute('minlength')) || 40;
     var ejemplosDescripcion = [
         'Necesito revisar una fuga de agua en la cocina y cambiar la tubería principal antes de que siga filtrando.',
-        'Quiero instalar dos tomacorrientes nuevos en la sala y revisar que la instalación eléctrica esté segura.'
+        'Quiero instalar dos tomacorrientes nuevos en la sala y revisar que la instalación eléctrica esté segura.',
+        'Necesito que revisen la cerradura de la puerta principal porque la llave no gira bien y quiero cambiar el bombín.'
     ];
+    var btnContinuarPaso1 = document.getElementById('btnContinuarPaso1');
     var RADIO_ZONA_KM = 10;
 
     function dinero(valor) {
@@ -196,21 +219,37 @@
         return '$' + Number(valor).toLocaleString('es-CO', { maximumFractionDigits: 0 });
     }
 
+    function actualizarEstadoPaso1() {
+        var cantidad = (textareaDescripcion.value || '').trim().length;
+        var listo = cantidad >= minimoDescripcion && !!selectCategoria.value;
+        if (btnContinuarPaso1) {
+            btnContinuarPaso1.disabled = !listo;
+            btnContinuarPaso1.setAttribute('aria-disabled', listo ? 'false' : 'true');
+        }
+        return listo;
+    }
+
     // Contador en vivo y ejemplos editables: nadie envía un texto demasiado corto
     // sin darse cuenta, y los ejemplos son solo sugerencias que se pueden cambiar.
     function actualizarContadorDescripcion() {
         var cantidad = (textareaDescripcion.value || '').trim().length;
-        var texto = cantidad + ' / ' + minimoDescripcion + ' caracteres mínimos';
-        texto += cantidad >= minimoDescripcion
-            ? ' · listo' : ' · faltan ' + (minimoDescripcion - cantidad);
-        contadorDescripcion.textContent = texto;
-        contadorDescripcion.classList.toggle('txt-ok', cantidad >= minimoDescripcion);
+        contadorDescripcion.textContent = cantidad + ' / ' + minimoDescripcion + ' mínimo';
+        var completo = cantidad >= minimoDescripcion;
+        contadorDescripcion.classList.toggle('ok', completo);
+        contadorDescripcion.classList.toggle('txt-ok', completo);
+        actualizarEstadoPaso1();
     }
 
     textareaDescripcion.addEventListener('input', actualizarContadorDescripcion);
     document.querySelectorAll('[data-ejemplo]').forEach(function (boton) {
         boton.addEventListener('click', function () {
-            textareaDescripcion.value = ejemplosDescripcion[Number(boton.dataset.ejemplo)];
+            var indice = Number(boton.dataset.ejemplo);
+            var categoria = boton.dataset.categoria || '';
+            textareaDescripcion.value = ejemplosDescripcion[indice] || '';
+            if (categoria && selectCategoria) {
+                selectCategoria.value = categoria;
+                selectCategoria.dispatchEvent(new Event('change'));
+            }
             textareaDescripcion.dispatchEvent(new Event('input'));
             textareaDescripcion.dispatchEvent(new Event('blur'));
             textareaDescripcion.focus();
@@ -234,6 +273,16 @@
         var segmentos = barraProgreso.querySelectorAll('span');
         segmentos.forEach(function (segmento, indice) {
             segmento.classList.toggle('activo', indice < numero);
+        });
+        document.querySelectorAll('[data-indicador]').forEach(function (paso) {
+            var valor = Number(paso.dataset.indicador);
+            paso.classList.toggle('activo', valor === numero);
+            paso.classList.toggle('completado', valor < numero);
+            if (valor === numero) {
+                paso.setAttribute('aria-current', 'step');
+            } else {
+                paso.removeAttribute('aria-current');
+            }
         });
     }
 
@@ -316,6 +365,10 @@
         var anterior = paso.querySelector('[data-retroceder]');
         if (siguiente) {
             siguiente.addEventListener('click', function () {
+                if (Number(paso.dataset.paso) === 1 && !actualizarEstadoPaso1()) {
+                    validarPaso(paso);
+                    return;
+                }
                 if (validarPaso(paso)) { activarPaso(Number(paso.dataset.paso) + 1); }
             });
         }
@@ -328,7 +381,12 @@
 
     function aplicarPrecio(categoria) {
         var configuracion = preciosData.find(function (item) { return item.categoria === categoria; });
-        if (!configuracion) { return; }
+        if (!configuracion) {
+            textoPrecioSugerido.innerHTML = 'Elige una categoría para ver el precio mínimo y el rango sugerido.';
+            textoPrecioMinimo.textContent = 'El mínimo y el rango sugerido dependen de la categoría elegida.';
+            actualizarEstadoPaso1();
+            return;
+        }
         inputPrecio.min = configuracion.minimo;
         inputPrecio.title = configuracion.desde
             ? 'Mínimo ' + dinero(configuracion.minimo) + '; rango sugerido ' +
@@ -336,16 +394,20 @@
             : 'El precio mínimo es ' + dinero(configuracion.minimo) + '.';
         inputPrecio.dataset.mensaje = 'El precio mínimo para esta categoría es ' +
             dinero(configuracion.minimo) + '.';
-        var texto = 'Mínimo ' + dinero(configuracion.minimo) + '.';
+        var textoPlano = 'Mínimo ' + dinero(configuracion.minimo) + '.';
+        var html = '<strong>Precio mínimo:</strong> ' + dinero(configuracion.minimo);
         if (configuracion.desde) {
-            texto += ' Rango sugerido: ' + dinero(configuracion.desde) + ' a ' +
+            textoPlano += ' Rango sugerido: ' + dinero(configuracion.desde) + ' a ' +
                 dinero(configuracion.hasta) + '.';
+            html += '<br><strong>Rango sugerido:</strong> ' + dinero(configuracion.desde) +
+                ' a ' + dinero(configuracion.hasta);
         }
-        textoPrecioSugerido.textContent = texto;
-        textoPrecioMinimo.textContent = texto;
+        textoPrecioSugerido.innerHTML = html;
+        textoPrecioMinimo.textContent = textoPlano;
         if (inputPrecio.value && Number(inputPrecio.value) < Number(configuracion.minimo)) {
             inputPrecio.dispatchEvent(new Event('blur'));
         }
+        actualizarEstadoPaso1();
     }
 
     selectCategoria.addEventListener('change', function () { aplicarPrecio(selectCategoria.value); });

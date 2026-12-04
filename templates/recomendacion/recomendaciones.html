@@ -4,10 +4,14 @@
 
 {% block contenido %}
     <section class="p4060 maxw820 mxa">
-        <h2>Recomendaciones para tu solicitud</h2>
+        <header class="page-cabecera">
+            <div class="page-cabecera__texto">
+                <h1>Recomendaciones para tu solicitud</h1>
+            </div>
+        </header>
         {% include "_mensajes.html" %}
 
-        <div class="sup br8 p20 mb18">
+        <div class="tarjeta mb18">
             <p class="m0"><strong>{{ solicitud.descripcion }}</strong></p>
             <p class="txt-s fs13 m8t0">
                 {{ solicitud.get_categoria_display }} · {{ solicitud.zona }}
@@ -25,7 +29,7 @@
         </div>
 
         {% for r in recomendaciones %}
-            <div class="sup br8 p20 mb15">
+            <div class="tarjeta mb15">
                 <div class="dflex fww aci jcsb gap15">
                     <div>
                         <p class="m0 fs18 fw700">
@@ -61,7 +65,7 @@
         {% if puede_regenerar %}
             <form method="post" action="{% url 'recomendacion:regenerar' solicitud.id %}" class="mt15">
                 {% csrf_token %}
-                <button type="submit" class="btn-hero-secundario wauto">Actualizar recomendaciones</button>
+                <button type="submit" class="btn--secundario wauto">Actualizar recomendaciones</button>
             </form>
         {% endif %}
 

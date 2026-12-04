@@ -4,12 +4,16 @@
 
 {% block contenido %}
     <section class="p4060 maxw760 mxa">
-        <h2>Notificaciones <span class="txt-s fs14">({{ total }})</span></h2>
+        <header class="page-cabecera">
+            <div class="page-cabecera__texto">
+                <h1>Notificaciones <span class="badge badge--info">{{ total }}</span></h1>
+            </div>
+        </header>
 
         {% include "_mensajes.html" %}
 
         {% if push_habilitado %}
-            <div class="sup br8 p16 mb15">
+            <div class="tarjeta p16 mb15">
                 <div class="dflex fww aci jcsb gap15">
                     <div>
                         <p class="m0 fw700">Notificaciones push</p>
@@ -25,11 +29,11 @@
                         {% if dispositivos %}
                             <form method="post" action="{% url 'mensajeria:desactivar_push' %}" class="m0">
                                 {% csrf_token %}
-                                <button type="submit" class="btn-hero-secundario wauto">Desactivar</button>
+                                <button type="submit" class="btn--secundario wauto">Desactivar</button>
                             </form>
                         {% else %}
                             <button type="button" id="btnActivarPush"
-                                    class="btn-hero-principal dib wauto" onclick="activarPush()">
+                                    class="btn dib wauto" onclick="activarPush()">
                                 Activar notificaciones
                             </button>
                         {% endif %}
@@ -37,7 +41,7 @@
                 </div>
             </div>
         {% else %}
-            <div class="sup br8 p16 mb15">
+            <div class="tarjeta p16 mb15">
                 <p class="m0 fw700">Notificaciones push</p>
                 <p class="txt-s fs13 m4t0">
                     Están deshabilitadas por configuración. La bandeja sigue funcionando normalmente.
@@ -48,7 +52,7 @@
         {% if no_leidos %}
             <form method="post" action="{% url 'mensajeria:marcar_todas' %}" class="mb15">
                 {% csrf_token %}
-                <button type="submit" class="btn-hero-secundario wauto">
+                <button type="submit" class="btn--secundario wauto">
                     Marcar todas como leídas ({{ no_leidos }})
                 </button>
             </form>
@@ -62,7 +66,7 @@
         </div>
 
         {% for n in notificaciones %}
-            <div class="sup br8 p1620 mb10 notif-card {% if n.leido %}notif-leida{% else %}notif-nueva{% endif %}">
+            <div class="tarjeta mb10 notif-card {% if n.leido %}notif-leida{% else %}notif-nueva{% endif %}">
                 <div class="dflex afs jcsb">
                     <div class="flex1">
                         <div class="dflex aci gap10">
@@ -103,14 +107,14 @@
                             <form method="post" action="{% url 'mensajeria:eliminar' n.id %}" class="dinl m0"
                                   onsubmit="return confirm('¿Eliminar esta notificación?');">
                                 {% csrf_token %}
-                                <button type="submit" title="Eliminar" class="bg0 txt-err b0 fs12 curp">✕</button>
+                                <button type="submit" title="Eliminar" aria-label="Eliminar notificación" class="bg0 txt-err b0 fs12 curp">✕</button>
                             </form>
                         </div>
                     </div>
                 </div>
             </div>
         {% empty %}
-            <p class="txt-s">No tienes notificaciones.</p>
+            <div class="vacio"><p>No tienes notificaciones.</p></div>
         {% endfor %}
 
         {% if notificaciones.paginator.num_pages > 1 %}

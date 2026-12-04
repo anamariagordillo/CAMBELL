@@ -4,13 +4,16 @@
 
 {% block contenido %}
     <section class="p4060">
-        <h2 class="mb25">Reembolsos</h2>
-
+        <header class="page-cabecera">
+            <div class="page-cabecera__texto">
+                <h1>Reembolsos</h1>
+            </div>
+        </header>
         {% include "_mensajes.html" %}
 
         <h3 class="txt-narc">Disputas de pago justificadas</h3>
         {% for p in pagos %}
-            <div class="sup br8 p20 mb15">
+            <div class="tarjeta mb15">
                 <p><strong>Pago #{{ p.id }}</strong> · {{ p.solicitud.descripcion }}</p>
                 <p>Cliente: <span>{{ p.cliente.nombre }}</span> · Trabajador: <span>{{ p.trabajador.nombre }}</span></p>
                 <p>Monto: ${{ p.monto_total }} · Comisión: ${{ p.comision }} · Neto trabajador: ${{ p.neto_trabajador }}</p>
@@ -25,9 +28,9 @@
                         {% csrf_token %}
                         <label>Motivo del reembolso (opcional)</label>
                         <input type="text" name="motivo" placeholder="Ej. servicio no realizado"
-                               class="mt6 mb10 w100 maxw420"/>
+                               class="mt6 mb10 w100 maxw420" aria-label="Motivo"/>
                         <br/>
-                        <button type="submit" class="btn-hero-principal wauto"
+                        <button type="submit" class="btn wauto"
                                 onclick="return confirm('¿Iniciar el reembolso de este pago al cliente?');">
                             Iniciar reembolso
                         </button>
@@ -35,19 +38,23 @@
                 {% endif %}
             </div>
         {% empty %}
-            <p>No hay pagos completados aún.</p>
+            <div class="vacio">
+                <p>No hay pagos completados aún.</p>
+            </div>
         {% endfor %}
 
         <h3 class="txt-narc mt35">Reembolsos realizados</h3>
         {% for r in reembolsos %}
-            <div class="sup br8 p1620 mb10">
+            <div class="tarjeta mb10">
                 <p class="fw600 m0">Pago #{{ r.pago.id }} · ${{ r.monto }} · {{ r.motivo }}</p>
                 <p class="txt-s m4t0">
                     Reembolsado a {{ r.pago.cliente.nombre }} el {{ r.fecha|date:"d/m/Y H:i" }}
                 </p>
             </div>
         {% empty %}
-            <p>Aún no hay reembolsos realizados.</p>
+            <div class="vacio">
+                <p>Aún no hay reembolsos realizados.</p>
+            </div>
         {% endfor %}
     </section>
 {% endblock %}

@@ -1,0 +1,35 @@
+<div class="nav-principal">
+    <div class="nav-marca">
+        <a href="{% url 'usuarios:panel' %}" class="nav-volver" title="Volver al panel" aria-label="Volver al panel">←</a>
+        <div class="logo">Cambell{% if user.rol == 'ADMINISTRADOR' %} · Admin{% endif %}</div>
+        <span class="badge nav-rol">{{ user.get_rol_display }}</span>
+        {% if user.rol == 'TRABAJADOR' and estado_verificacion == 'PENDIENTE' %}
+            <span class="badge badge--pendiente" title="Tu cuenta está en revisión por un administrador">Verificación en curso</span>
+        {% endif %}
+    </div>
+
+    <div class="nav-acciones">
+        {% if user.rol == 'CLIENTE' and nueva_solicitud %}
+            <a href="{{ nueva_solicitud.url }}" class="btn-nav btn-nav--solicitud">Nueva solicitud</a>
+        {% endif %}
+
+        <div class="nav-links">
+            {% for item in nav_principal %}
+                <a href="{{ item.url }}" class="{% if item.activo %}activo{% endif %}"
+                   {% if item.activo %}aria-current="page"{% endif %}>
+                    {{ item.etiqueta }}{% if item.nombre == 'mensajeria:notificaciones' and no_leidos %} <span class="badge badge--info">{{ no_leidos }}</span>{% endif %}
+                </a>
+            {% endfor %}
+        </div>
+
+        {% include "_menu_cuenta.html" %}
+    </div>
+</div>
+
+{% if user.rol == 'ADMINISTRADOR' %}
+    {% include "_admin_sidebar.html" %}
+{% endif %}
+
+{% if user.rol == 'TRABAJADOR' %}
+    {% include "_nav_inferior.html" %}
+{% endif %}

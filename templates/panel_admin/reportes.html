@@ -4,40 +4,56 @@
 
 {% block contenido %}
     <section class="p4060">
-        <h2 class="mb25">Reportes de seguridad</h2>
-
+        <header class="page-cabecera">
+            <div class="page-cabecera__texto">
+                <h1>Reportes de seguridad</h1>
+            </div>
+        </header>
         {% include "_mensajes.html" %}
 
-        <form method="get" action="{% url 'panel_admin:reportes' %}" class="sup br8 p20 mb20">
-            <div class="dflex fww gap15 afs">
-                <div>
-                    <label>Estado</label>
-                    <select name="estado">
+        <form method="get" action="{% url 'panel_admin:reportes' %}" class="filter-bar">
+            <div class="filter-bar__grid">
+                <div class="filter-bar__campo">
+                    <label for="fEstadoReporte">Estado</label>
+                    <select id="fEstadoReporte" name="estado">
                         <option value="">Todos</option>
                         {% for valor, etiqueta in estados %}
                             <option value="{{ valor }}" {% if filtros.estado == valor %}selected{% endif %}>{{ etiqueta }}</option>
                         {% endfor %}
                     </select>
                 </div>
-                <div class="flex1">
-                    <label>Buscar</label>
-                    <input type="text" name="q" value="{{ filtros.q }}" placeholder="Nombre, correo o motivo" class="w100"/>
+                <div class="filter-bar__campo filter-bar__buscar">
+                    <label for="fBuscarReporte">Buscar</label>
+                    <input id="fBuscarReporte" type="text" name="q" value="{{ filtros.q }}" placeholder="Nombre, correo o motivo" aria-label="Buscar"/>
                 </div>
-                <div>
-                    <label>Desde</label>
-                    <input type="date" name="desde" value="{{ filtros.desde }}"/>
-                </div>
-                <div>
-                    <label>Hasta</label>
-                    <input type="date" name="hasta" value="{{ filtros.hasta }}"/>
-                </div>
+                <fieldset class="filter-bar__rango">
+                    <legend>Rango de fechas</legend>
+                    <div class="filter-bar__rango-campos">
+                        <div class="filter-bar__campo">
+                            <label for="fDesdeReporte">Desde</label>
+                            <input id="fDesdeReporte" type="date" name="desde" value="{{ filtros.desde }}" aria-label="Fecha desde"/>
+                        </div>
+                        <div class="filter-bar__campo">
+                            <label for="fHastaReporte">Hasta</label>
+                            <input id="fHastaReporte" type="date" name="hasta" value="{{ filtros.hasta }}" aria-label="Fecha hasta"/>
+                        </div>
+                    </div>
+                </fieldset>
             </div>
-            <button type="submit" class="btn-hero-principal dib wauto mt15">Filtrar</button>
-            <a href="{% url 'panel_admin:reportes' %}" class="txt-nar ml10">Limpiar filtros</a>
+            <div class="filter-bar__acciones">
+                <button type="submit" class="btn">Filtrar</button>
+                <a href="{% url 'panel_admin:reportes' %}" class="btn--texto">Limpiar filtros</a>
+            </div>
+            <div class="filter-bar__chips" data-chips aria-label="Filtros activos">
+                {% if filtros.estado %}<button type="button" class="filtro-chip" data-filtro="estado" data-etiqueta="Estado">Estado: {{ filtros.estado }}</button>{% endif %}
+                {% if filtros.q %}<button type="button" class="filtro-chip" data-filtro="q" data-etiqueta="Buscar">Buscar: {{ filtros.q }}</button>{% endif %}
+                {% if filtros.desde %}<button type="button" class="filtro-chip" data-filtro="desde" data-etiqueta="Desde">Desde: {{ filtros.desde }}</button>{% endif %}
+                {% if filtros.hasta %}<button type="button" class="filtro-chip" data-filtro="hasta" data-etiqueta="Hasta">Hasta: {{ filtros.hasta }}</button>{% endif %}
+            </div>
         </form>
 
         {% for r in reportes %}
-            <div class="sup br8 p20 mb15">
+            <div class="tarjeta mb15">
                 <p>
                     <strong>{{ r.reportante.nombre }}</strong> reportó a
                     <strong>{{ r.reportado.nombre }}</strong>
@@ -48,11 +64,11 @@
                 <p>
                     Estado:
                     {% if r.estado == 'BLOQUEADO' %}
-                        <span class="sup-err txt-err br10 fw700 p2x10">Bloqueado</span>
+                        <span class="badge badge--error">Bloqueado</span>
                     {% elif r.estado == 'DESCARTADO' %}
                         <span class="br10 fw700 p2x10">Descartado</span>
                     {% else %}
-                        <span class="sup-amb txt-amb br10 fw700 p2x10">En revisión</span>
+                        <span class="badge badge--pendiente">En revisión</span>
                     {% endif %}
                 </p>
 
@@ -61,18 +77,20 @@
                         <form method="post" action="{% url 'panel_admin:bloquear_reportado' r.id %}" class="dinl m0"
                               onsubmit="return confirm('¿Bloquear a {{ r.reportado.nombre }} y cerrar este reporte?');">
                             {% csrf_token %}
-                            <button type="submit" class="btn-hero-secundario sup-err bdr-err wauto">Bloquear reportado</button>
+                            <button type="submit" class="btn--peligro wauto">Bloquear reportado</button>
                         </form>
                         <form method="post" action="{% url 'panel_admin:descartar_reporte' r.id %}" class="dinl m0"
                               onsubmit="return confirm('¿Descartar este reporte?');">
                             {% csrf_token %}
-                            <button type="submit" class="btn-hero-secundario wauto">Descartar</button>
+                            <button type="submit" class="btn--secundario wauto">Descartar</button>
                         </form>
                     </div>
                 {% endif %}
             </div>
         {% empty %}
-            <p>No hay reportes con esos criterios.</p>
+            <div class="vacio">
+                <p>No hay reportes con esos criterios.</p>
+            </div>
         {% endfor %}
     </section>
 {% endblock %}

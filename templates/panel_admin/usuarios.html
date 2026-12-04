@@ -4,76 +4,90 @@
 
 {% block contenido %}
     <section class="p4060">
-        <h2 class="mb25">Gestión de usuarios</h2>
+        <header class="page-cabecera">
+            <div class="page-cabecera__texto">
+                <h1>Gestión de usuarios</h1>
+            </div>
+        </header>
         <p class="txt-s fs13">Filtra por rol, localidad, estado de cuenta, verificación y rango de fechas. Los criterios se combinan entre sí.</p>
 
         {% include "_mensajes.html" %}
 
-        <div class="caja-filtros">
-            <form method="get" action="{% url 'panel_admin:usuarios' %}">
-                <table class="filtro-tabla">
-                    <tr>
-                        <td class="w25">
-                            <label>Rol</label>
-                            <select name="rol">
-                                <option value="">Todos</option>
-                                {% for valor, etiqueta in roles %}
-                                    <option value="{{ valor }}" {% if valor == filtros.rol %}selected{% endif %}>{{ etiqueta }}</option>
-                                {% endfor %}
-                            </select>
-                        </td>
-                        <td class="w25">
-                            <label>Localidad</label>
-                            <select name="localidad">
-                                <option value="">Todas</option>
-                                {% for nombre in localidades %}
-                                    <option value="{{ nombre }}" {% if nombre == filtros.localidad %}selected{% endif %}>{{ nombre }}</option>
-                                {% endfor %}
-                            </select>
-                        </td>
-                        <td class="w25">
-                            <label>Verificación</label>
-                            <select name="estado_verificacion">
-                                <option value="">Todas</option>
-                                {% for valor, etiqueta in estados %}
-                                    <option value="{{ valor }}" {% if valor == filtros.estado_verificacion %}selected{% endif %}>{{ etiqueta }}</option>
-                                {% endfor %}
-                            </select>
-                        </td>
-                        <td class="w25">
-                            <label>Estado de cuenta</label>
-                            <select name="cuenta">
-                                <option value="">Todas</option>
-                                <option value="activos" {% if filtros.cuenta == 'activos' %}selected{% endif %}>Activas</option>
-                                <option value="bloqueados" {% if filtros.cuenta == 'bloqueados' %}selected{% endif %}>Bloqueadas</option>
-                            </select>
-                        </td>
-                    </tr>
-                    <tr>
-                        <td class="w25">
-                            <label><input type="text" name="q" placeholder="Buscar por nombre, correo o teléfono" value="{{ filtros.q }}"/></label>
-                        </td>
-                        <td class="w25">
-                            <label>Desde</label>
-                            <input type="date" name="desde" value="{{ filtros.desde }}"/>
-                        </td>
-                        <td class="w25">
-                            <label>Hasta</label>
-                            <input type="date" name="hasta" value="{{ filtros.hasta }}"/>
-                        </td>
-                        <td class="w25 filtro-fecha-ayuda">
-                            <p class="txt-s fs12 m0">El rango de fechas filtra por fecha de registro.</p>
-                        </td>
-                    </tr>
-                </table>
-                <button type="submit" class="btn-hero-principal dib wauto">Filtrar</button>
-                <a href="{% url 'panel_admin:usuarios' %}" class="txt-nar ml10">Limpiar filtros</a>
-            </form>
-        </div>
+        <form method="get" action="{% url 'panel_admin:usuarios' %}" class="filter-bar">
+            <div class="filter-bar__grid">
+                <div class="filter-bar__campo">
+                    <label for="fRolUsuarios">Rol</label>
+                    <select id="fRolUsuarios" name="rol">
+                        <option value="">Todos</option>
+                        {% for valor, etiqueta in roles %}
+                            <option value="{{ valor }}" {% if valor == filtros.rol %}selected{% endif %}>{{ etiqueta }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="filter-bar__campo">
+                    <label for="fLocalidadUsuarios">Localidad</label>
+                    <select id="fLocalidadUsuarios" name="localidad">
+                        <option value="">Todas</option>
+                        {% for nombre in localidades %}
+                            <option value="{{ nombre }}" {% if nombre == filtros.localidad %}selected{% endif %}>{{ nombre }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="filter-bar__campo">
+                    <label for="fVerificacionUsuarios">Verificación</label>
+                    <select id="fVerificacionUsuarios" name="estado_verificacion">
+                        <option value="">Todas</option>
+                        {% for valor, etiqueta in estados %}
+                            <option value="{{ valor }}" {% if valor == filtros.estado_verificacion %}selected{% endif %}>{{ etiqueta }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="filter-bar__campo">
+                    <label for="fCuentaUsuarios">Estado de cuenta</label>
+                    <select id="fCuentaUsuarios" name="cuenta">
+                        <option value="">Todas</option>
+                        <option value="activos" {% if filtros.cuenta == 'activos' %}selected{% endif %}>Activas</option>
+                        <option value="bloqueados" {% if filtros.cuenta == 'bloqueados' %}selected{% endif %}>Bloqueadas</option>
+                    </select>
+                </div>
+                <div class="filter-bar__campo filter-bar__buscar">
+                    <label for="fBuscarUsuarios">Buscar</label>
+                    <input id="fBuscarUsuarios" type="text" name="q" placeholder="Buscar por nombre, correo o teléfono" value="{{ filtros.q }}" aria-label="Buscar por nombre, correo o teléfono"/>
+                </div>
+                <fieldset class="filter-bar__rango">
+                    <legend>Rango de fechas</legend>
+                    <div class="filter-bar__rango-campos">
+                        <div class="filter-bar__campo">
+                            <label for="fDesdeUsuarios">Desde</label>
+                            <input id="fDesdeUsuarios" type="date" name="desde" value="{{ filtros.desde }}" aria-label="Fecha desde"/>
+                        </div>
+                        <div class="filter-bar__campo">
+                            <label for="fHastaUsuarios">Hasta</label>
+                            <input id="fHastaUsuarios" type="date" name="hasta" value="{{ filtros.hasta }}" aria-label="Fecha hasta"/>
+                        </div>
+                    </div>
+                </fieldset>
+            </div>
+            <p class="filter-bar__ayuda">El rango de fechas filtra por fecha de registro.</p>
+            <div class="filter-bar__acciones">
+                <button type="submit" class="btn">Filtrar</button>
+                <a href="{% url 'panel_admin:usuarios' %}" class="btn--texto">Limpiar filtros</a>
+            </div>
+            <div class="filter-bar__chips" data-chips aria-label="Filtros activos">
+                {% if filtros.rol %}<button type="button" class="filtro-chip" data-filtro="rol" data-etiqueta="Rol">Rol: {{ filtros.rol }}</button>{% endif %}
+                {% if filtros.localidad %}<button type="button" class="filtro-chip" data-filtro="localidad" data-etiqueta="Localidad">Localidad: {{ filtros.localidad }}</button>{% endif %}
+                {% if filtros.estado_verificacion %}<button type="button" class="filtro-chip" data-filtro="estado_verificacion" data-etiqueta="Verificación">Verificación: {{ filtros.estado_verificacion }}</button>{% endif %}
+                {% if filtros.cuenta %}<button type="button" class="filtro-chip" data-filtro="cuenta" data-etiqueta="Estado de cuenta">Estado de cuenta: {{ filtros.cuenta }}</button>{% endif %}
+                {% if filtros.q %}<button type="button" class="filtro-chip" data-filtro="q" data-etiqueta="Buscar">Buscar: {{ filtros.q }}</button>{% endif %}
+                {% if filtros.desde %}<button type="button" class="filtro-chip" data-filtro="desde" data-etiqueta="Desde">Desde: {{ filtros.desde }}</button>{% endif %}
+                {% if filtros.hasta %}<button type="button" class="filtro-chip" data-filtro="hasta" data-etiqueta="Hasta">Hasta: {{ filtros.hasta }}</button>{% endif %}
+            </div>
+        </form>
 
         {% if resultados %}
+            <div class="tabla-scroll">
             <table class="tabla-usuarios">
-                <tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Verificación</th><th>Estado</th><th>Registro</th><th>Acción</th></tr>
+                <tr><th scope="col">Nombre</th><th scope="col">Correo</th><th scope="col">Rol</th><th scope="col">Verificación</th><th scope="col">Estado</th><th scope="col">Registro</th><th scope="col">Acción</th></tr>
                 {% for u in resultados %}
                     <tr>
                         <td>{{ u.nombre }}</td>
@@ -81,8 +95,8 @@
                         <td>{{ u.get_rol_display }}</td>
                         <td>
                             <span class="badge">
-                                {% if u.estado_verificacion == 'APROBADO' %}<span class="sup-ok txt-ok">Aprobado</span>
-                                {% elif u.estado_verificacion == 'RECHAZADO' %}<span class="sup-err txt-err">Rechazado</span>
+                                {% if u.estado_verificacion == 'APROBADO' %}<span class="banner-ok">Aprobado</span>
+                                {% elif u.estado_verificacion == 'RECHAZADO' %}<span class="banner-error">Rechazado</span>
                                 {% else %}<span class="sup-amb txt-amb">Pendiente</span>{% endif %}
                             </span>
                         </td>
@@ -99,21 +113,22 @@
                             {% elif u.bloqueado %}
                                 <form method="post" action="{% url 'panel_admin:reactivar' u.id %}" class="dinl ml10">
                                     {% csrf_token %}
-                                    <button type="submit" class="btn-hero-secundario wauto">Reactivar</button>
+                                    <button type="submit" class="btn--secundario wauto">Reactivar</button>
                                 </form>
                             {% else %}
                                 <form method="post" action="{% url 'panel_admin:bloquear' u.id %}" class="dinl ml10"
                                     onsubmit="return confirm('¿Bloquear a este usuario? No podrá iniciar sesión.');">
                                     {% csrf_token %}
-                                    <button type="submit" class="btn-hero-secundario sup-err bdr-err wauto">Bloquear</button>
+                                    <button type="submit" class="btn--peligro wauto">Bloquear</button>
                                 </form>
                             {% endif %}
                         </td>
                     </tr>
                 {% endfor %}
             </table>
+            </div>
         {% else %}
-            <p class="sup-err sup br8 p16 txt-err fw600">
+            <p class="sup-err tarjeta p16 txt-err fw600">
                 No hay usuarios que coincidan con los criterios seleccionados.
             </p>
         {% endif %}

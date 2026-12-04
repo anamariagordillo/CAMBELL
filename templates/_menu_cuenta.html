@@ -1,0 +1,44 @@
+<div class="menu-container">
+    <button type="button" class="menu-btn" data-menu="menu-cuenta"
+            aria-controls="menu-cuenta" aria-expanded="false"
+            aria-haspopup="true"
+            aria-label="Abrir menú de cuenta" title="Menú de cuenta">
+        <span aria-hidden="true">☰</span>
+    </button>
+
+    <div id="menu-cuenta" class="dropdown-content" hidden>
+        <div class="menu-cuenta__cabecera">
+            <span class="menu-cuenta__nombre">{{ user.nombre }}</span>
+            <span class="menu-cuenta__correo">{{ user.correo }}</span>
+        </div>
+
+        <hr>
+        <div class="menu-seccion" aria-label="Mi cuenta">
+            {% for item in menu_items %}<a href="{{ item.url }}">{{ item.etiqueta }}</a>{% endfor %}
+        </div>
+
+        {% if user.rol == 'TRABAJADOR' %}
+            <hr>
+            <div class="menu-seccion menu-seccion--premium" aria-label="Premium">
+                <p class="menu-seccion__titulo">Premium</p>
+                {% for item in menu_premium_items %}
+                    <a href="{{ item.url }}" class="menu-destacado">{{ item.etiqueta }}</a>
+                {% endfor %}
+            </div>
+
+            <hr>
+            <div class="menu-seccion" aria-label="Mi actividad">
+                <p class="menu-seccion__titulo">Mi actividad</p>
+                {% for item in menu_trabajador_items %}
+                    <a href="{{ item.url }}">{{ item.etiqueta }}</a>
+                {% endfor %}
+            </div>
+        {% endif %}
+
+        <hr>
+        <form method="post" action="{% url 'usuarios:logout' %}">
+            {% csrf_token %}
+            <button type="submit" class="menu-cerrar">Cerrar sesión</button>
+        </form>
+    </div>
+</div>

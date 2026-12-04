@@ -5,8 +5,11 @@
 {% block contenido %}
     <section class="auth-container">
         <div class="auth-card maxw560">
-            <h2>Mi perfil</h2>
-
+            <header class="page-cabecera">
+                <div class="page-cabecera__texto">
+                    <h1>Mi perfil</h1>
+                </div>
+            </header>
             {% include "_mensajes.html" %}
 
             {% if user.foto_perfil %}
@@ -35,10 +38,10 @@
             {% endif %}
 
             <div class="dflex gap12 mt25 fww">
-                <a href="{% url 'usuarios:editar_perfil' %}" class="btn-hero-principal wauto">Editar datos</a>
-                <a href="{% url 'usuarios:cambiar_password' %}" class="btn-hero-secundario wauto">Cambiar contraseña</a>
+                <a href="{% url 'usuarios:editar_perfil' %}" class="btn wauto">Editar datos</a>
+                <a href="{% url 'usuarios:cambiar_password' %}" class="btn--secundario wauto">Cambiar contraseña</a>
                 {% if user.es_trabajador %}
-                    <a href="{% url 'usuarios:cobertura' %}" class="btn-hero-secundario wauto">Mi cobertura</a>
+                    <a href="{% url 'usuarios:cobertura' %}" class="btn--secundario wauto">Mi cobertura</a>
                 {% endif %}
             </div>
 
@@ -46,7 +49,7 @@
                 {% csrf_token %}
                 <button type="submit"
                         onclick="return confirm('¿Seguro que quieres desactivar tu cuenta? Ya no podrás iniciar sesión ni recibir servicios. Un administrador puede reactivarla.');"
-                        class="sup-err txt-err bdr-err br6 fw600 curp p1218">
+                        class="banner-error bdr-err br6 fw600 curp p1218">
                     Desactivar mi cuenta
                 </button>
             </form>

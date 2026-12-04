@@ -4,8 +4,11 @@
 
 {% block contenido %}
     <section class="p60">
-        <h2 class="mb30">Historial de trabajos</h2>
-
+        <header class="page-cabecera">
+            <div class="page-cabecera__texto">
+                <h1>Historial de trabajos</h1>
+            </div>
+        </header>
         <form method="get" class="caja-filtros">
             <div class="filtro-tabla">
                 <label for="filtroEstado">Estado</label>
@@ -18,21 +21,21 @@
             </div>
             <div class="filtro-tabla">
                 <label for="filtroDesde">Desde</label>
-                <input type="date" name="desde" id="filtroDesde" value="{{ filtros.desde|date:'Y-m-d'|default_if_none:'' }}">
+                <input type="date" name="desde" id="filtroDesde" value="{{ filtros.desde|date:'Y-m-d'|default_if_none:'' }}" aria-label="Fecha desde">
             </div>
             <div class="filtro-tabla">
                 <label for="filtroHasta">Hasta</label>
-                <input type="date" name="hasta" id="filtroHasta" value="{{ filtros.hasta|date:'Y-m-d'|default_if_none:'' }}">
+                <input type="date" name="hasta" id="filtroHasta" value="{{ filtros.hasta|date:'Y-m-d'|default_if_none:'' }}" aria-label="Fecha hasta">
             </div>
-            <button type="submit" class="btn-hero-secundario dib wauto">Filtrar</button>
-            <a class="btn-hero-principal dib wauto"
+            <button type="submit" class="btn--secundario dib wauto">Filtrar</button>
+            <a class="btn dib wauto"
                href="{% url 'solicitudes:historial_trabajos_pdf' %}{% if filtros.consulta %}?{{ filtros.consulta }}{% endif %}">
                 Descargar PDF
             </a>
         </form>
 
         {% for s in historial %}
-            <div class="sup br8 p20 mb15">
+            <div class="tarjeta mb15">
                 <p><strong>{{ s.descripcion }}</strong></p>
                 <p>Cliente: <span>{{ s.cliente.nombre }}</span> &nbsp;·&nbsp; Localidad: <span>{{ s.localidad }}</span></p>
                 <p>
@@ -46,9 +49,11 @@
                 {% endif %}
             </div>
         {% empty %}
-            <p>Aún no tienes trabajos en tu historial.</p>
+            <div class="vacio">
+                <p>Aún no tienes trabajos en tu historial.</p>
+            </div>
         {% endfor %}
 
-        <a href="{% url 'solicitudes:mis_trabajos' %}" class="btn-hero-secundario dib mt15 wauto">Volver a mis trabajos</a>
+        <a href="{% url 'solicitudes:mis_trabajos' %}" class="btn--secundario dib mt15 wauto">Volver a mis trabajos</a>
     </section>
 {% endblock %}

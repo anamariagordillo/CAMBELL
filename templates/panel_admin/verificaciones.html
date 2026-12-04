@@ -4,18 +4,36 @@
 
 {% block contenido %}
     <section class="p60">
-        <h2 class="mb30">Verificaciones pendientes</h2>
-
+        <header class="page-cabecera">
+            <div class="page-cabecera__texto">
+                <h1>Verificaciones pendientes</h1>
+            </div>
+        </header>
         {% include "_mensajes.html" %}
 
         {% for t in trabajadores %}
-            <div class="dflex afs gap20 sup br8 p20 mb20">
+            <div class="dflex afs gap20 tarjeta mb20">
                 <div>
                     <p><strong>{{ t.nombre }}</strong></p>
                     <p>Correo: <span>{{ t.correo }}</span></p>
                     <p>Documento: <span>{{ t.numero_documento|default:"-" }}</span></p>
                     {% if t.motivo_verificacion %}
                         <p class="fs12"><strong>Motivo de la revisión:</strong> <span>{{ t.motivo_verificacion }}</span></p>
+                    {% endif %}
+                    {% if t.ultima_verificacion %}
+                        <p class="fs12">
+                            <strong>Similitud facial:</strong>
+                            {% if t.ultima_verificacion.porcentaje_coincidencia is not None %}
+                                <span>{{ t.ultima_verificacion.porcentaje_coincidencia|floatformat:1 }}%</span>
+                                <span class="txt-s">(umbral: {{ umbral_verificacion_facial|floatformat:0 }}%)</span>
+                            {% else %}
+                                <span>No se pudo calcular la similitud.</span>
+                            {% endif %}
+                        </p>
+                        <p class="fs12"><strong>Origen:</strong> <span>{{ t.ultima_verificacion.get_origen_display }}</span></p>
+                        {% if t.ultima_verificacion.motivo %}
+                            <p class="fs12"><strong>Detalle técnico/revisión:</strong> <span>{{ t.ultima_verificacion.motivo }}</span></p>
+                        {% endif %}
                     {% endif %}
                     {% if t.antecedentes %}
                         <p class="fs12"><strong>Antecedentes:</strong> <span>{{ t.antecedentes|truncatechars:300 }}</span></p>
@@ -44,18 +62,20 @@
                     <div class="mt15">
                         <form method="post" action="{% url 'panel_admin:aprobar' t.id %}" class="dib mr10">
                             {% csrf_token %}
-                            <button type="submit" class="btn-hero-principal wauto">Aprobar</button>
+                            <button type="submit" class="btn wauto">Aprobar</button>
                         </form>
                         <form method="post" action="{% url 'panel_admin:rechazar' t.id %}" class="dib"
                             onsubmit="return confirm('¿Rechazar la verificación de este trabajador?');">
                             {% csrf_token %}
-                            <button type="submit" class="btn-hero-secundario wauto">Rechazar</button>
+                            <button type="submit" class="btn--secundario wauto">Rechazar</button>
                         </form>
                     </div>
                 </div>
             </div>
         {% empty %}
-            <p>No hay verificaciones pendientes.</p>
+            <div class="vacio">
+                <p>No hay verificaciones pendientes.</p>
+            </div>
         {% endfor %}
     </section>
 {% endblock %}

@@ -4,10 +4,13 @@
 
 {% block contenido %}
     <section class="p4060 maxw760 mxa">
-        <h2>Historial de pagos</h2>
-
+        <header class="page-cabecera">
+            <div class="page-cabecera__texto">
+                <h1>Historial de pagos</h1>
+            </div>
+        </header>
         {% for p in pagos %}
-            <div class="sup br8 p1620 mb10">
+            <div class="tarjeta mb10">
                 <div class="dflex aci jcsb">
                     <div>
                         <p class="fw600 m0">{{ p.solicitud.descripcion }}</p>
@@ -20,13 +23,15 @@
                     <div class="tar">
                         <span class="{% if p.estado == 'COMPLETADO' %}txt-ok{% else %}txt-err{% endif %}">{{ p.get_estado_display }}</span>
                         {% if p.estado == 'COMPLETADO' %}
-                            <a href="{% url 'pagos:comprobante' p.id %}" class="btn-hero-secundario dblk tdn mt6 wauto">Comprobante</a>
+                            <a href="{% url 'pagos:comprobante' p.id %}" class="btn--secundario dblk tdn mt6 wauto">Comprobante</a>
                         {% endif %}
                     </div>
                 </div>
             </div>
         {% empty %}
-            <p class="txt-s">Aún no tienes pagos registrados.</p>
+            <div class="vacio">
+                <p class="txt-s">Aún no tienes pagos registrados.</p>
+            </div>
         {% endfor %}
     </section>
 {% endblock %}

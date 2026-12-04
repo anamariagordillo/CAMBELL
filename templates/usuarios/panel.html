@@ -5,29 +5,36 @@
 {% block contenido %}
     <section class="auth-container">
         <div class="auth-card maxw560">
-            <h2>Hola, {{ user.nombre }}</h2>
+            <header class="page-cabecera">
+                <div class="page-cabecera__texto">
+                    <h1>Hola, {{ user.nombre }}</h1>
+                    <p class="txt-s">Tu cuenta en Cambell.</p>
+                </div>
+            </header>
             {% include "_mensajes.html" %}
-            <p class="txt-s"><strong>Rol:</strong> {{ user.get_rol_display }}</p>
-            <p class="txt-s"><strong>Correo:</strong> {{ user.correo }}</p>
+            <dl class="datos-lista">
+                <div class="datos-lista__item"><dt>Rol</dt><dd>{{ user.get_rol_display }}</dd></div>
+                <div class="datos-lista__item"><dt>Correo</dt><dd>{{ user.correo }}</dd></div>
+            </dl>
             {% if user.es_trabajador %}
                 <p class="txt-s"><strong>Verificación de identidad:</strong> {{ user.get_estado_verificacion_display }}</p>
                 {% if not user.esta_verificado %}
-                    <p class="sup-err txt-err br6 fs14 p12 mb15">Tu cuenta está en revisión. Podrás recibir solicitudes cuando se confirme tu identidad.</p>
+                    <p class="sup-amb txt-amb br8 p12 mb15">Tu cuenta está en revisión. Podrás recibir solicitudes cuando se confirme tu identidad.</p>
                 {% endif %}
             {% endif %}
             {% if user.is_staff %}
-                <p><a href="{% url 'admin:index' %}" class="btn-hero-secundario">Ir al panel de gestión</a></p>
+                <p><a href="{% url 'admin:index' %}" class="btn--secundario">Ir al panel de gestión</a></p>
             {% endif %}
 
             <div class="dflex gap12 mt20 fww">
-                <a href="{% url 'usuarios:perfil' %}" class="btn-hero-secundario wauto">Mi perfil</a>
-                <a href="{% url 'usuarios:cambiar_password' %}" class="btn-hero-secundario wauto">Cambiar contraseña</a>
+                <a href="{% url 'usuarios:perfil' %}" class="btn--secundario wauto">Mi perfil</a>
+                <a href="{% url 'usuarios:cambiar_password' %}" class="btn--secundario wauto">Cambiar contraseña</a>
                 {% if user.es_trabajador %}
-                    <a href="{% url 'usuarios:cobertura' %}" class="btn-hero-secundario wauto">Mi cobertura</a>
+                    <a href="{% url 'usuarios:cobertura' %}" class="btn--secundario wauto">Mi cobertura</a>
                 {% endif %}
             </div>
 
-            <p class="txt-s fs13">Las pantallas de solicitudes, pagos, mensajes y administración se agregan en las siguientes fases; la barra de arriba se completa sola.</p>
+            <p class="txt-s">Desde el menú ☰ puedes administrar tu cuenta, tus datos y tu contraseña.</p>
         </div>
     </section>
 {% endblock %}

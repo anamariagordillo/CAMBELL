@@ -10,8 +10,10 @@ Aquí se conserva la misma idea. La estrategia se elige sola:
     la verificación automática queda como una mejora opcional.
 """
 import json
+import logging
 import mimetypes
 import os
+import urllib.error
 import urllib.request
 import uuid
 from abc import ABC, abstractmethod
@@ -19,6 +21,8 @@ from abc import ABC, abstractmethod
 from django.conf import settings
 
 from config.urls_externas import validar_url_externa
+
+logger = logging.getLogger(__name__)
 
 
 class EstrategiaVerificacion(ABC):
@@ -53,13 +57,33 @@ class VerificacionFacePlusPlus(EstrategiaVerificacion):
     def verificar(self, ruta_documento, ruta_selfie):
         try:
             respuesta = self._comparar(ruta_documento, ruta_selfie)
-        except (OSError, ValueError, urllib.request.URLError):
+        except urllib.error.HTTPError as error:
+            cuerpo = ""
+            try:
+                cuerpo = error.read().decode("utf-8", errors="replace")
+                datos = json.loads(cuerpo)
+                mensaje_error = datos.get("error_message") or cuerpo[:300]
+            except (ValueError, OSError):
+                mensaje_error = cuerpo[:300] or str(error)
+            # Se registra el diagnóstico sin exponer claves ni datos sensibles.
+            logger.warning(
+                "Face++ respondió con error HTTP %s: %s",
+                getattr(error, "code", "?"),
+                mensaje_error,
+            )
+            return -1.0
+        except (OSError, ValueError, urllib.error.URLError):
+            logger.warning("Face++ no respondió o la respuesta no se pudo leer.", exc_info=True)
             # Si el servicio no responde, el intento no se rechaza: se revisa a mano.
             return -1.0
 
         confianza = respuesta.get("confidence")
         if isinstance(confianza, (int, float)):
             return float(confianza)
+
+        mensaje_error = respuesta.get("error_message")
+        if mensaje_error:
+            logger.warning("Face++ no devolvió confianza: %s", mensaje_error)
         return -1.0
 
     def _comparar(self, ruta_documento, ruta_selfie):

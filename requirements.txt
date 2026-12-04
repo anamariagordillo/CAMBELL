@@ -12,6 +12,8 @@ scikit-learn==1.9.1
 joblib==1.6.0
 # Cifrado AES-GCM de documentos y selfies
 cryptography==50.0.2
+# Inicio de sesión con Google (OAuth 2.0)
+django-allauth[socialaccount]==65.23.0
 # Push FCM (opcional). Sin este paquete las notificaciones push quedan apagadas.
 firebase-admin==7.8.0
 # Solo si usas MySQL/MariaDB (DB_ENGINE=mysql en .env). En Mac suele requerir:

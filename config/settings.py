@@ -43,6 +43,12 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "django.contrib.sites",
+    # Inicio de sesión con Google (OAuth 2.0)
+    "allauth",
+    "allauth.account",
+    "allauth.socialaccount",
+    "allauth.socialaccount.providers.google",
     # Cambell
     "usuarios",
     "solicitudes",
@@ -60,10 +66,15 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "allauth.account.middleware.AccountMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    # Evita que el navegador guarde páginas de usuarios autenticados.
+    "usuarios.middleware.SinCacheAutenticadoMiddleware",
     # Si la contrasena no cumple la politica, obliga a cambiarla antes de seguir.
     "usuarios.middleware.ForzarCambioPasswordMiddleware",
+    # Las cuentas de Google incompletas completan sus datos antes de usar el sitio.
+    "usuarios.middleware.CompletarRegistroMiddleware",
 ]
 
 ROOT_URLCONF = "config.urls"
@@ -139,6 +150,47 @@ AUTH_USER_MODEL = "usuarios.Usuario"
 LOGIN_URL = "usuarios:login"
 LOGIN_REDIRECT_URL = "usuarios:panel"
 LOGOUT_REDIRECT_URL = "usuarios:login"
+
+# --- Inicio de sesión con Google (django-allauth) ---------------------------
+# Las claves se leen del .env. Si falta alguna, el botón de Google no se
+# muestra en login ni en registro, pero el resto de la aplicación sigue igual.
+GOOGLE_CLIENT_ID = os.getenv("GOOGLE_CLIENT_ID", "")
+GOOGLE_CLIENT_SECRET = os.getenv("GOOGLE_CLIENT_SECRET", "")
+
+SITE_ID = int(os.getenv("SITE_ID", "1"))
+
+AUTHENTICATION_BACKENDS = [
+    "django.contrib.auth.backends.ModelBackend",
+    "allauth.account.auth_backends.AuthenticationBackend",
+]
+
+# El modelo Usuario usa `correo`, no `email` ni `username`.
+ACCOUNT_USER_MODEL_USERNAME_FIELD = None
+ACCOUNT_USER_MODEL_EMAIL_FIELD = "correo"
+ACCOUNT_LOGIN_METHODS = {"email"}
+ACCOUNT_SIGNUP_FIELDS = ["email*"]
+ACCOUNT_EMAIL_VERIFICATION = "none"
+ACCOUNT_ADAPTER = "usuarios.adaptadores.AdaptadorCuenta"
+
+# El correo lo verifica Google. Nunca se pide contraseña para una cuenta social
+# y el usuario nuevo elige su rol en una pantalla propia.
+SOCIALACCOUNT_AUTO_SIGNUP = False
+SOCIALACCOUNT_EMAIL_REQUIRED = True
+SOCIALACCOUNT_EMAIL_VERIFICATION = "none"
+SOCIALACCOUNT_LOGIN_ON_GET = False
+SOCIALACCOUNT_ADAPTER = "usuarios.adaptadores.AdaptadorSocial"
+SOCIALACCOUNT_FORMS = {"signup": "usuarios.forms.SocialSignupForm"}
+SOCIALACCOUNT_PROVIDERS = {
+    "google": {
+        "APP": {
+            "client_id": GOOGLE_CLIENT_ID,
+            "secret": GOOGLE_CLIENT_SECRET,
+            "key": "",
+        },
+        "SCOPE": ["profile", "email"],
+        "AUTH_PARAMS": {"access_type": "online"},
+    }
+}
 
 # La contrasena se valida con reglas propias en el formulario de registro
 # (8-64 caracteres, mayuscula, minuscula y numero), igual que en la version Java.

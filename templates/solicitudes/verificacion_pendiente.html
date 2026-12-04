@@ -1,29 +1,71 @@
 {% extends "base.html" %}
 
-{% block titulo %}Cuenta en revisión - Cambell{% endblock %}
+{% block titulo %}Verificación de identidad - Cambell{% endblock %}
 
 {% block contenido %}
     <section class="tac p8040">
-        <h2>Tu cuenta está en revisión</h2>
-        <p class="txt-s mt15">Un administrador está validando tu identidad. Te notificaremos cuando puedas empezar a recibir solicitudes.</p>
+        {% if user.estado_verificacion == 'RECHAZADO' or not user.documento or not user.numero_documento %}
+            <header class="page-cabecera">
+                <div class="page-cabecera__texto">
+                    <h1>Completa tu verificación de identidad</h1>
+                </div>
+            </header>
+            <p class="txt-s mt15">
+                Antes de recibir solicitudes debes verificar tu identidad. Sube una foto clara de tu
+                documento y una selfie reciente; las comparamos con Face++.
+            </p>
 
-        {% if user.estado_verificacion == 'RECHAZADO' %}
-            <div class="sup br8 tal p24 mt40 mxa maxw560">
-                <h3 class="txt-err m0b8">Tu verificación fue rechazada</h3>
-                <p class="txt-s fs14">El documento o la selfie no pudieron validarse. Revisa que el número de documento sea correcto y que la selfie sea clara, luego vuelve a intentarlo.</p>
+            <div class="tarjeta tal p24 mt40 mxa maxw560">
+                {% if user.estado_verificacion == 'RECHAZADO' %}
+                    <h3 class="txt-err m0b8">Tu verificación fue rechazada</h3>
+                    <p class="txt-s fs14">El documento o la selfie no pudieron validarse. Revisa que el número de documento sea correcto y que la selfie sea clara, luego vuelve a intentarlo.</p>
+                {% else %}
+                    <h3 class="m0b8">Sube tus documentos</h3>
+                    <p class="txt-s fs14">Tu cuenta quedará en revisión hasta que validemos tu identidad. Mientras tanto no podrás recibir solicitudes.</p>
+                {% endif %}
 
                 {% url 'verificacion:reintentar' as url_reintentar %}
                 {% if url_reintentar %}
                     <form method="post" action="{{ url_reintentar }}" enctype="multipart/form-data" class="mt15">
                         {% csrf_token %}
-                        <label class="dblk txt-s fs13 m1204">Foto de tu documento (nueva)</label>
-                        <input type="file" name="documento" accept="image/*" required class="campo txt-p p10 w100"/>
-                        <label class="dblk txt-s fs13 m1204">Selfie de verificación (nueva)</label>
-                        <input type="file" name="selfie" accept="image/*" required class="campo txt-p p10 w100"/>
-                        <button type="submit" class="btn-hero-principal mt18 wauto">Reintentar verificación</button>
+                        {% if not user.numero_documento %}
+                            <p class="txt-s fs13 mt10">
+                                Tu cuenta se creó con Google y aún no tiene número de documento.
+                                Complétalo para poder comparar tu rostro.
+                            </p>
+                            <label class="dblk txt-s fs13 m1204" for="tipoDocumentoReintento">Tipo de documento</label>
+                            <select name="tipo_documento" id="tipoDocumentoReintento" class="campo txt-p p10 w100">
+                                <option value="CC" selected>Cédula de ciudadanía</option>
+                                <option value="CE">Cédula de extranjería</option>
+                                <option value="PA">Pasaporte</option>
+                            </select>
+                            <label class="dblk txt-s fs13 m1204" for="numeroDocumentoReintento">Número de documento</label>
+                            <input type="text" name="numero_documento" id="numeroDocumentoReintento"
+                                   maxlength="15" autocomplete="off" required class="campo txt-p p10 w100"
+                                   aria-label="Número de documento"/>
+                        {% endif %}
+                        <label class="dblk txt-s fs13 m1204">Foto de tu documento (frente)</label>
+                        <input type="file" name="documento" accept="image/*" required class="campo txt-p p10 w100" aria-label="Documento de identidad"/>
+                        <label class="dblk txt-s fs13 m1204">Selfie de verificación</label>
+                        <input type="file" name="selfie" accept="image/*" required class="campo txt-p p10 w100" aria-label="Selfie de identidad"/>
+                        <p class="txt-s fs12 mt10">
+                            Compararemos tu selfie con la foto del documento. Se aprueba automáticamente
+                            con una coincidencia de al menos {{ umbral_verificacion_facial }}%; si no se
+                            alcanza, un administrador revisará el caso.
+                        </p>
+                        <button type="submit" class="btn mt18 wauto">
+                            {% if user.estado_verificacion == 'RECHAZADO' %}Reintentar verificación{% else %}Enviar verificación{% endif %}
+                        </button>
                     </form>
                 {% endif %}
             </div>
+        {% else %}
+            <header class="page-cabecera">
+                <div class="page-cabecera__texto">
+                    <h1>Tu cuenta está en revisión</h1>
+                </div>
+            </header>
+            <p class="txt-s mt15">Un administrador está validando tu identidad. Te notificaremos cuando puedas empezar a recibir solicitudes.</p>
         {% endif %}
     </section>
 {% endblock %}

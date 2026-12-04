@@ -34,6 +34,32 @@ class ResultadoVerificacion:
     confianza: float | None = None
 
 
+@dataclass(frozen=True)
+class IntentoVerificacion:
+    """Expediente guardado junto con el resultado que se le puede mostrar al usuario."""
+
+    verificacion: Verificacion
+    resultado: ResultadoVerificacion
+
+
+def mensaje_resultado(resultado, umbral_valor=None):
+    """Texto claro para mostrar en la interfaz, sin exponer datos sensibles."""
+    umbral_valor = umbral() if umbral_valor is None else float(umbral_valor)
+    confianza = getattr(resultado, "confianza", None)
+    motivo = getattr(resultado, "motivo", "") or ""
+    estado = getattr(resultado, "estado", None)
+
+    if not isinstance(confianza, (int, float)) or confianza < 0 or confianza > 100:
+        return "No se pudo calcular la similitud facial. " + motivo
+
+    base = f"Similitud facial: {float(confianza):.1f}% (umbral: {umbral_valor:.0f}%)."
+    if estado == EstadoVerificacion.APROBADO:
+        return f"{base} Tu verificación fue aprobada."
+    if estado == EstadoVerificacion.RECHAZADO:
+        return f"{base} Tu verificación fue rechazada."
+    return f"{base} Tu verificación quedó en revisión."
+
+
 def umbral():
     return float(settings.UMBRAL_VERIFICACION_FACIAL)
 
@@ -75,8 +101,8 @@ def evaluar_automatica(
     if confianza < 0:
         return ResultadoVerificacion(
             EstadoVerificacion.PENDIENTE,
-            "La verificación facial automática no pudo completarse "
-            "(el servicio de similitud no respondió).",
+            "No se pudo calcular la similitud facial porque el servicio "
+            "de verificación no respondió.",
         )
 
     return ResultadoVerificacion(
@@ -183,7 +209,7 @@ def evaluar_y_registrar(trabajador, estrategia=None):
     if porcentaje is not None and not (0 <= porcentaje <= 100):
         porcentaje = None
 
-    return registrar_intento(
+    verificacion = registrar_intento(
         trabajador,
         documento=documento,
         selfie=selfie,
@@ -196,3 +222,4 @@ def evaluar_y_registrar(trabajador, estrategia=None):
         estado=ESTADO_EXPEDIENTE[resultado.estado],
         porcentaje=porcentaje,
     )
+    return IntentoVerificacion(verificacion=verificacion, resultado=resultado)

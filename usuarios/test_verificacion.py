@@ -39,7 +39,10 @@ class VerificacionTests(TestCase):
 
     def setUp(self):
         self.trabajador = crear_usuario(
-            "trabajador@example.com", Rol.TRABAJADOR, telefono="3005550001"
+            "trabajador@example.com",
+            Rol.TRABAJADOR,
+            telefono="3005550001",
+            numero_documento="1020304050",
         )
         self.trabajador.estado_verificacion = EstadoVerificacion.RECHAZADO
         self.trabajador.save(update_fields=["estado_verificacion"])
@@ -80,6 +83,42 @@ class VerificacionTests(TestCase):
         self.assertEqual(
             Archivo.objects.filter(propietario=self.trabajador).count(), 2
         )
+
+    def test_reintento_sin_numero_de_documento_vuelve_a_pedirlo(self):
+        self.trabajador.numero_documento = None
+        self.trabajador.save(update_fields=["numero_documento"])
+        self.client.force_login(self.trabajador)
+
+        r = self.client.post(
+            reverse("verificacion:reintentar"),
+            {"documento": imagen("documento.png"), "selfie": imagen("selfie.png")},
+        )
+
+        self.assertRedirects(r, reverse("verificacion:reintentar"))
+        self.trabajador.refresh_from_db()
+        self.assertIsNone(self.trabajador.numero_documento)
+        self.assertFalse(Verificacion.objects.exists())
+
+    @override_settings(FACEPP_API_KEY="", FACEPP_API_SECRET="", ANTECEDENTES_API_URL="")
+    def test_reintento_guarda_numero_de_documento_cuando_faltaba(self):
+        self.trabajador.numero_documento = None
+        self.trabajador.save(update_fields=["numero_documento"])
+        self.client.force_login(self.trabajador)
+
+        r = self.client.post(
+            reverse("verificacion:reintentar"),
+            {
+                "tipo_documento": "CC",
+                "numero_documento": "1098765432",
+                "documento": imagen("documento.png"),
+                "selfie": imagen("selfie.png"),
+            },
+        )
+
+        self.assertRedirects(r, reverse("solicitudes:disponibles"))
+        self.trabajador.refresh_from_db()
+        self.assertEqual(self.trabajador.numero_documento, "1098765432")
+        self.assertEqual(self.trabajador.tipo_documento, "CC")
 
     def test_reintento_sin_archivos_no_cambia_el_estado(self):
         self.client.force_login(self.trabajador)

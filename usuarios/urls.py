@@ -11,6 +11,7 @@ urlpatterns = [
     path("login", views.IniciarSesionView.as_view(), name="login"),
     path("logout", LogoutView.as_view(), name="logout"),  # solo acepta POST
     path("registro", views.registro, name="registro"),
+    path("completar-registro", views.completar_registro, name="completar_registro"),
     path("panel", views.panel, name="panel"),
     # Contraseña y cuenta
     path("recuperar-password", views.recuperar_password, name="recuperar_password"),

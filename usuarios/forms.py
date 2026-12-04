@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError
 from config.validadores import (
     TipoDocumento,
     limpiar_correo,
+    limpiar_documento,
     limpiar_nit,
     limpiar_nombre,
     limpiar_telefono,
@@ -13,6 +14,7 @@ from config.validadores import (
 from solicitudes.models import CategoriaServicio
 
 from .catalogos import OFICIOS, TIPOS_ALIADO
+from .completar import CAMPOS_ARCHIVO
 from .localidades import LOCALIDADES, nombres_localidades
 from .models import CoberturaTrabajador, EstadoVerificacion, Rol, Usuario
 from .politicas import validar_password
@@ -24,6 +26,31 @@ ROLES_REGISTRABLES = [
     (Rol.TRABAJADOR.value, "Trabajador"),
     (Rol.ALIADO_COMERCIAL.value, "Aliado comercial"),
 ]
+
+# El administrador nunca se ofrece ni se acepta en el registro con Google.
+ROLES_SOCIALES = [
+    ("", "Selecciona un rol"),
+    (Rol.CLIENTE.value, "Cliente"),
+    (Rol.TRABAJADOR.value, "Trabajador"),
+    (Rol.ALIADO_COMERCIAL.value, "Aliado comercial"),
+]
+
+def validar_numero_documento(numero, tipo, excluir_pk=None):
+    """Normaliza el documento según su tipo y comprueba que no esté repetido.
+
+    Es el único lugar donde se combinan ``limpiar_documento`` y la unicidad,
+    para que el registro normal, el registro con Google y el reintento de
+    verificación apliquen exactamente las mismas reglas.
+    """
+    numero = limpiar_documento(tipo, numero)
+    repetido = Usuario.objects.filter(numero_documento=numero)
+    if excluir_pk is not None:
+        repetido = repetido.exclude(pk=excluir_pk)
+    if repetido.exists():
+        raise ValidationError(
+            "No pudimos usar este número de documento. Revisa el dato o usa otro."
+        )
+    return numero
 
 
 class LoginForm(AuthenticationForm):
@@ -182,9 +209,17 @@ class RegistroForm(forms.ModelForm):
     def clean_nombre(self):
         return limpiar_nombre(self.cleaned_data["nombre"])
 
+    def _excluir_propio(self, consulta):
+        """No marca como duplicado el valor que ya tiene esta misma cuenta."""
+        if self.instance and self.instance.pk:
+            return consulta.exclude(pk=self.instance.pk)
+        return consulta
+
     def clean_correo(self):
         correo = limpiar_correo(self.cleaned_data["correo"])
-        if Usuario.objects.filter(correo__iexact=correo).exists():
+        if self._excluir_propio(
+            Usuario.objects.filter(correo__iexact=correo)
+        ).exists():
             # Mensaje neutro: no se confirma si la cuenta existe o no.
             raise ValidationError(
                 "No pudimos usar este correo. Si ya tienes una cuenta, inicia sesión "
@@ -196,7 +231,9 @@ class RegistroForm(forms.ModelForm):
         telefono = self.cleaned_data.get("telefono") or None
         if telefono:
             telefono = limpiar_telefono(telefono)
-            if Usuario.objects.filter(telefono=telefono).exists():
+            if self._excluir_propio(
+                Usuario.objects.filter(telefono=telefono)
+            ).exists():
                 raise ValidationError(
                     "No pudimos usar este teléfono. Revisa el número o usa otro."
                 )
@@ -207,16 +244,28 @@ class RegistroForm(forms.ModelForm):
         if nit:
             nit = limpiar_nit(nit)
             # Solo el aliado comercial conserva el NIT; para otros roles se descarta.
+            rol = self.cleaned_data.get("rol") or self.data.get("rol")
             if (
-                self.data.get("rol") == Rol.ALIADO_COMERCIAL
-                and Usuario.objects.filter(nit=nit).exists()
+                rol == Rol.ALIADO_COMERCIAL
+                and self._excluir_propio(Usuario.objects.filter(nit=nit)).exists()
             ):
                 raise ValidationError("No pudimos usar este NIT. Revisa el dato o usa otro.")
         return nit
 
-    def _obligatorio(self, datos, campo, mensaje):
+    def _presente(self, datos, campo):
+        """True si el campo llega en el formulario o ya estaba guardado.
+
+        Los archivos no se reenvían cuando la persona edita una cuenta: si ya
+        tiene foto/documento/selfie, el campo llega vacío pero sigue siendo válido.
+        """
         valor = datos.get(campo)
-        if valor is None or valor == "":
+        if valor is not None and valor != "" and valor is not False:
+            return True
+        actual = getattr(self.instance, campo, None)
+        return bool(getattr(actual, "name", None))
+
+    def _obligatorio(self, datos, campo, mensaje):
+        if not self._presente(datos, campo):
             self.add_error(campo, mensaje)
 
     # ---- Reglas por rol ----
@@ -248,11 +297,15 @@ class RegistroForm(forms.ModelForm):
             self._obligatorio(datos, "documento", "Debes subir una foto de tu documento")
             self._obligatorio(datos, "selfie", "Debes subir una selfie de verificación")
             numero = datos.get("numero_documento")
-            if numero and Usuario.objects.filter(numero_documento=numero).exists():
-                self.add_error(
-                    "numero_documento",
-                    "No pudimos usar este número de documento. Revisa el dato o usa otro.",
-                )
+            if numero:
+                try:
+                    datos["numero_documento"] = validar_numero_documento(
+                        numero,
+                        datos.get("tipo_documento") or TipoDocumento.CC,
+                        self.instance.pk,
+                    )
+                except ValidationError as error:
+                    self.add_error("numero_documento", error)
             for campo in ("razon_social", "nit", "tipo_aliado", "direccion_negocio", "documento_legal"):
                 datos[campo] = None
         elif rol == Rol.ALIADO_COMERCIAL:
@@ -275,23 +328,197 @@ class RegistroForm(forms.ModelForm):
                 datos[campo] = None
         return datos
 
+    def _preparar_usuario(self, usuario, conservar_aprobado=False):
+        # Cliente y aliado quedan activos; el trabajador pasa por verificación.
+        if usuario.rol == Rol.TRABAJADOR:
+            if not (
+                conservar_aprobado
+                and usuario.estado_verificacion == EstadoVerificacion.APROBADO
+            ):
+                usuario.estado_verificacion = EstadoVerificacion.PENDIENTE
+        else:
+            usuario.estado_verificacion = EstadoVerificacion.APROBADO
+        return usuario
+
+    def _verificar_trabajador(self, usuario):
+        """Dispara la comparación facial cuando el trabajador ya tiene sus archivos.
+
+        Si la cuenta ya estaba aprobada no se vuelve a evaluar: completar un dato
+        que faltaba no debe quitar una aprobación vigente.
+        """
+        if (
+            usuario.rol == Rol.TRABAJADOR
+            and usuario.estado_verificacion != EstadoVerificacion.APROBADO
+            and usuario.documento
+            and usuario.selfie
+        ):
+            from .verificacion_facial import evaluar_y_registrar
+
+            self.resultado_verificacion = evaluar_y_registrar(usuario)
+
+    def guardar_sin_password(
+        self, commit=True, conservar_password=False, conservar_aprobado=False
+    ):
+        """Guarda los datos del formulario sin pedir contraseña.
+
+        Se usa en las cuentas de Google. En un alta nueva la cuenta queda sin
+        contraseña utilizable; al completar una cuenta ya existente se conserva
+        la contraseña que tuviera (pudo haberse vinculado antes con Google).
+        Reutiliza exactamente la misma limpieza y validación del registro normal.
+        """
+        usuario = super().save(commit=False)
+        if not conservar_password:
+            usuario.set_unusable_password()
+        self._preparar_usuario(usuario, conservar_aprobado=conservar_aprobado)
+        if commit:
+            usuario.save()
+            self._verificar_trabajador(usuario)
+        return usuario
+
     def save(self, commit=True):
         usuario = super().save(commit=False)
         usuario.set_password(self.cleaned_data["password"])
-        # Cliente y aliado quedan activos; el trabajador pasa por verificación.
-        if usuario.rol == Rol.TRABAJADOR:
-            usuario.estado_verificacion = EstadoVerificacion.PENDIENTE
-        else:
-            usuario.estado_verificacion = EstadoVerificacion.APROBADO
+        self._preparar_usuario(usuario)
         if commit:
             usuario.save()
             # Si subió documento y selfie, se intenta la verificación automática.
             # Sin credenciales de Face++ la estrategia es manual y queda PENDIENTE.
-            if usuario.rol == Rol.TRABAJADOR and usuario.documento and usuario.selfie:
-                from .verificacion_facial import evaluar_y_registrar
-
-                evaluar_y_registrar(usuario)
+            self._verificar_trabajador(usuario)
         return usuario
+
+
+class _RegistroSocialBase(RegistroForm):
+    """Base del registro con Google: mismos campos y reglas que el registro normal.
+
+    Quita la contraseña (la cuenta de Google no la usa) y bloquea el correo,
+    porque lo aporta y lo verifica Google. La validación por rol se hereda de
+    ``RegistroForm.clean()`` para no duplicar reglas.
+    """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields.pop("password", None)
+        self.fields.pop("confirm_password", None)
+        self.fields["correo"].disabled = True
+        self.fields["rol"].choices = ROLES_SOCIALES
+        for campo in ("barrio", "bio", "tarifa_hora"):
+            self.fields[campo].widget.attrs["data-opcional"] = "1"
+        for campo in CAMPOS_ARCHIVO:
+            actual = getattr(self.instance, campo, None)
+            if actual and getattr(actual, "name", ""):
+                # El archivo ya está guardado: no se exige volver a subirlo.
+                self.fields[campo].widget.attrs["data-existente"] = "1"
+
+    def clean_rol(self):
+        rol = self.cleaned_data["rol"]
+        if rol not in {
+            Rol.CLIENTE.value,
+            Rol.TRABAJADOR.value,
+            Rol.ALIADO_COMERCIAL.value,
+        }:
+            raise ValidationError(
+                "Rol inválido: selecciona Cliente, Trabajador o Aliado comercial."
+            )
+        return rol
+
+
+class SocialSignupForm(_RegistroSocialBase):
+    """Alta de una cuenta nueva que llega desde Google.
+
+    Use los mismos campos, la misma limpieza y las mismas reglas por rol que
+    ``RegistroForm``. Si el trabajador no trae número de documento (o le faltan
+    sus archivos), el formulario no es válido y la cuenta no se crea.
+    """
+
+    def __init__(self, *args, sociallogin=None, **kwargs):
+        self.sociallogin = sociallogin
+        if sociallogin is not None:
+            kwargs.setdefault("instance", sociallogin.user)
+        super().__init__(*args, **kwargs)
+        correo_social = self._correo_social()
+        if correo_social:
+            # El correo de Google es la única fuente válida: se usa tanto para
+            # mostrarlo como para crear la cuenta, aunque el usuario temporal de
+            # allauth llegue sin el campo `correo` completo.
+            self.fields["correo"].initial = correo_social
+            self.initial["correo"] = correo_social
+            self.instance.correo = correo_social
+
+    def _correo_social(self):
+        if not self.sociallogin:
+            return ""
+        return next(
+            (
+                direccion.email.strip().lower()
+                for direccion in self.sociallogin.email_addresses
+                if direccion.verified and direccion.email
+            ),
+            "",
+        )
+
+    def clean(self):
+        datos = super().clean()
+        correo_social = self._correo_social()
+        correo = (datos.get("correo") or "").strip().lower()
+        if not correo_social:
+            self.add_error(
+                None,
+                "Google no confirmó tu correo. No podemos crear la cuenta.",
+            )
+        elif correo and correo != correo_social:
+            self.add_error("correo", "El correo debe ser el mismo que verificó Google.")
+        return datos
+
+    def save(self, request, commit=True):
+        """Guarda el usuario y lo vincula a la cuenta de Google de allauth."""
+        usuario = self.guardar_sin_password(commit=False)
+        usuario.save()
+        # allauth guarda la cuenta social y el correo verificado. Se hace después
+        # de tener el usuario para que el vínculo quede con la PK definitiva.
+        self.sociallogin.user = usuario
+        self.sociallogin.account.user = usuario
+        self.sociallogin.save(request)
+        self._verificar_trabajador(usuario)
+        if usuario.rol == Rol.TRABAJADOR:
+            from django.contrib import messages
+
+            from .verificacion_facial import mensaje_resultado
+
+            resultado = getattr(self, "resultado_verificacion", None)
+            if resultado is not None:
+                messages.success(
+                    request,
+                    f"Registro exitoso. {mensaje_resultado(resultado.resultado)}",
+                )
+            else:
+                messages.success(
+                    request,
+                    "Registro exitoso. Tu verificación quedó pendiente de revisión.",
+                )
+        return usuario
+
+    def try_save(self, request):
+        """allauth espera ``(usuario, respuesta)``; aquí no hay conflicto previo."""
+        return self.save(request), None
+
+
+class CompletarRegistroForm(_RegistroSocialBase):
+    """Completa los datos de una cuenta de Google ya creada.
+
+    No crea usuarios nuevos ni cambia el rol elegido: solo rellena lo que falte
+    (documento, teléfono, datos del negocio, etc.) y vuelve a aplicar la misma
+    verificación del trabajador.
+    """
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # El rol y el correo ya están decididos en esta cuenta.
+        self.fields["rol"].disabled = True
+
+    def save(self, commit=True):
+        return self.guardar_sin_password(
+            commit=commit, conservar_password=True, conservar_aprobado=True
+        )
 
 
 # ============================================================ Cuenta y seguridad

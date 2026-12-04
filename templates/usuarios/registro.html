@@ -5,8 +5,11 @@
 {% block contenido %}
     <section class="auth-container">
         <div class="auth-card maxw560">
-            <h2>Crear cuenta en Cambell</h2>
-
+            <header class="page-cabecera">
+                <div class="page-cabecera__texto">
+                    <h1>Crear cuenta en Cambell</h1>
+                </div>
+            </header>
             {% if form.errors %}
                 <div class="banner-error">
                     {% if form.hay_duplicado %}Ya existe una cuenta con uno de los datos ingresados.{% else %}Revisa estos datos:{% endif %}
@@ -15,6 +18,24 @@
                         {% for campo in form %}{% for e in campo.errors %}<li>{{ campo.label }}: {{ e }}</li>{% endfor %}{% endfor %}
                     </ul>
                     Por seguridad, vuelve a escribir tu contraseña.
+                </div>
+            {% endif %}
+
+            {% if google_oauth_disponible %}
+                <div class="auth-social auth-social--registro">
+                    <form method="post" action="{% url 'google_login' %}">
+                        {% csrf_token %}
+                        <button type="submit" class="btn--google">
+                            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" focusable="false">
+                                <path class="gicon gicon--azul" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+                                <path class="gicon gicon--verde" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+                                <path class="gicon gicon--amarillo" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/>
+                                <path class="gicon gicon--rojo" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/>
+                            </svg>
+                            Continuar con Google
+                        </button>
+                    </form>
+                    <p class="auth-social__separador"><span>o completa el formulario</span></p>
                 </div>
             {% endif %}
 
@@ -35,12 +56,12 @@
                     <label>Nombre completo</label>
                     <input type="text" name="nombre" value="{{ form.nombre.value|default_if_none:'' }}" required minlength="2" maxlength="60"
                            autocomplete="name" pattern="[A-Za-zÀ-ÿÑñ' \-]{2,60}"
-                           title="Entre 2 y 60 caracteres: solo letras, tildes, ñ, espacios, apóstrofo y guion"/>
+                           title="Entre 2 y 60 caracteres: solo letras, tildes, ñ, espacios, apóstrofo y guion" aria-label="Nombre completo"/>
                     {% include "usuarios/_errores.html" with campo=form.nombre %}
 
                     <label>Correo</label>
                     <input type="email" name="correo" id="correoRegistro" value="{{ form.correo.value|default_if_none:'' }}"
-                           required maxlength="254" autocomplete="email" title="Ingresa un correo válido"/>
+                           required maxlength="254" autocomplete="email" title="Ingresa un correo válido" aria-label="Correo"/>
                     {% include "usuarios/_errores.html" with campo=form.correo %}
 
                     <label>Contraseña</label>
@@ -48,7 +69,7 @@
                            autocomplete="new-password"
                            pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9\s])\S{10,64}"
                            title="Entre 10 y 64 caracteres, con mayúscula, minúscula, número y símbolo"
-                           oninput="validarConfirmacion()" data-fortaleza="fortalezaPassword"/>
+                           oninput="validarConfirmacion()" data-fortaleza="fortalezaPassword" aria-label="Contraseña"/>
                     {% include "usuarios/_errores.html" with campo=form.password %}
                     {% include "usuarios/_fortaleza.html" with id="fortalezaPassword" %}
 
@@ -56,7 +77,7 @@
                     <input type="password" id="confirmPassword" name="confirm_password" required minlength="10" maxlength="64"
                            autocomplete="new-password" title="Repite la contraseña anterior"
                            oninput="validarConfirmacion()" data-igual-a="pwRegistro"
-                            data-mensaje="Las contraseñas no coinciden."/>
+                            data-mensaje="Las contraseñas no coinciden." aria-label="Confirmar contraseña"/>
                     {% include "usuarios/_errores.html" with campo=form.confirm_password %}
                     <small class="error-campo dnon" id="errorConfirmacion">Las contraseñas no coinciden.</small>
 
@@ -81,7 +102,7 @@
                     </label>
                     {% include "usuarios/_errores.html" with campo=form.acepta_datos %}
 
-                    <button type="button" class="btn-hero-principal mt25 w100" onclick="siguientePaso()">Continuar</button>
+                    <button type="button" class="btn mt25 w100" onclick="siguientePaso()">Continuar</button>
                 </div>
 
                 <!-- PASO 2: datos según el rol -->
@@ -94,7 +115,7 @@
                         <input type="text" name="telefono" value="{{ form.telefono.value|default_if_none:'' }}" maxlength="10" inputmode="numeric" autocomplete="tel"
                                pattern="(3[0-9]{9}|[0-9]{7}|[0-9]{10})"
                                title="Celular de 10 dígitos que empiece por 3, o fijo de 7 o 10 dígitos"
-                               oninput="this.value = this.value.replace(/[^0-9]/g, '')"/>
+                               oninput="this.value = this.value.replace(/[^0-9]/g, '')" aria-label="Teléfono de contacto"/>
                         {% include "usuarios/_errores.html" with campo=form.telefono %}
 
                         <label>Localidad principal</label>
@@ -107,11 +128,11 @@
                         <label>Dirección o barrio principal</label>
                         <input type="text" name="barrio" data-opcional="1" value="{{ form.barrio.value|default_if_none:'' }}" placeholder="Ej. Chapinero Central" maxlength="100"
                                autocomplete="address-line2" pattern="[A-Za-zÀ-ÿÑñ0-9#\-., ]{2,100}"
-                               title="Solo letras, números, espacios y los símbolos # - . ,"/>
+                               title="Solo letras, números, espacios y los símbolos # - . ," aria-label="Dirección o barrio principal"/>
 
                         <label>Foto de perfil (opcional)</label>
                         <input type="file" name="foto_perfil" accept="image/jpeg,image/png,image/webp"
-                               data-foto-perfil data-vista-preview="previewFotoCliente" data-vista-estado="estadoFotoCliente"/>
+                               data-foto-perfil data-vista-preview="previewFotoCliente" data-vista-estado="estadoFotoCliente" aria-label="Foto de perfil"/>
                         <img class="foto-preview" id="previewFotoCliente" alt="Vista previa de tu foto de perfil" hidden>
                         <small class="txt-s fs11" id="estadoFotoCliente" aria-live="polite">JPG, PNG o WebP · máximo 5 MB. Se recorta a un cuadro.</small>
                         {% include "usuarios/_errores.html" with campo=form.foto_perfil %}
@@ -131,7 +152,7 @@
                         <input type="text" name="telefono" value="{{ form.telefono.value|default_if_none:'' }}" maxlength="10" inputmode="numeric" autocomplete="tel"
                                pattern="(3[0-9]{9}|[0-9]{7}|[0-9]{10})"
                                title="Celular de 10 dígitos que empiece por 3, o fijo de 7 o 10 dígitos"
-                               oninput="this.value = this.value.replace(/[^0-9]/g, '')"/>
+                               oninput="this.value = this.value.replace(/[^0-9]/g, '')" aria-label="Teléfono / WhatsApp de contacto"/>
                         {% include "usuarios/_errores.html" with campo=form.telefono %}
 
                         <label>Ciudad o zona de cobertura</label>
@@ -144,23 +165,23 @@
                         <label>Barrio (opcional) de cobertura</label>
                         <input type="text" name="barrio" data-opcional="1" value="{{ form.barrio.value|default_if_none:'' }}" placeholder="Ej. San Martín" maxlength="100"
                                autocomplete="address-line2" pattern="[A-Za-zÀ-ÿÑñ0-9#\-., ]{2,100}"
-                               title="Solo letras, números, espacios y los símbolos # - . ,"/>
+                               title="Solo letras, números, espacios y los símbolos # - . ," aria-label="Barrio (opcional) de cobertura"/>
 
                         <label>Años de experiencia</label>
-                        <input type="number" name="anios_experiencia" value="{{ form.anios_experiencia.value|default_if_none:'' }}" min="0" max="60" step="1" inputmode="numeric" placeholder="Ej. 5"/>
+                        <input type="number" name="anios_experiencia" value="{{ form.anios_experiencia.value|default_if_none:'' }}" min="0" max="60" step="1" inputmode="numeric" placeholder="Ej. 5" aria-label="Años de experiencia"/>
                         {% include "usuarios/_errores.html" with campo=form.anios_experiencia %}
 
                         <label>Tarifa estimada por hora ($, opcional)</label>
-                        <input type="number" name="tarifa_hora" data-opcional="1" value="{{ form.tarifa_hora.value|default_if_none:'' }}" min="0" max="10000000" step="0.01" inputmode="decimal" placeholder="Ej. 35000"/>
+                        <input type="number" name="tarifa_hora" data-opcional="1" value="{{ form.tarifa_hora.value|default_if_none:'' }}" min="0" max="10000000" step="0.01" inputmode="decimal" placeholder="Ej. 35000" aria-label="Tarifa por hora"/>
                         {% include "usuarios/_errores.html" with campo=form.tarifa_hora %}
 
                         <label>Datos para recibir pagos (cuenta bancaria)</label>
-                        <input type="text" name="cuenta_bancaria" value="{{ form.cuenta_bancaria.value|default_if_none:'' }}" maxlength="255" autocomplete="off" placeholder="Ej. Banco de Bogotá · Ahorros · 1234567890"/>
+                        <input type="text" name="cuenta_bancaria" value="{{ form.cuenta_bancaria.value|default_if_none:'' }}" maxlength="255" autocomplete="off" placeholder="Ej. Banco de Bogotá · Ahorros · 1234567890" aria-label="Cuenta bancaria"/>
                         {% include "usuarios/_errores.html" with campo=form.cuenta_bancaria %}
 
                         <label>Foto de perfil (obligatoria, distinta al documento)</label>
                         <input type="file" name="foto_perfil" accept="image/jpeg,image/png,image/webp" data-foto-obligatoria
-                               data-foto-perfil data-vista-preview="previewFotoTrabajador" data-vista-estado="estadoFotoTrabajador"/>
+                               data-foto-perfil data-vista-preview="previewFotoTrabajador" data-vista-estado="estadoFotoTrabajador" aria-label="Foto de perfil (obligatoria, distinta al documento)"/>
                         <img class="foto-preview" id="previewFotoTrabajador" alt="Vista previa de tu foto de perfil" hidden>
                         <small class="txt-s fs11" id="estadoFotoTrabajador" aria-live="polite">Obligatoria: JPG, PNG o WebP · máximo 5 MB. Se recorta a un cuadro.</small>
                         {% include "usuarios/_errores.html" with campo=form.foto_perfil %}
@@ -173,13 +194,13 @@
                         <p class="txt-nar fs13 fw700 mb15">DATOS DE TU EMPRESA</p>
 
                         <label>Nombre del negocio / razón social</label>
-                        <input type="text" name="razon_social" value="{{ form.razon_social.value|default_if_none:'' }}" maxlength="200" autocomplete="organization" placeholder="Ej. Repuestos Bosch Colombia S.A.S."/>
+                        <input type="text" name="razon_social" value="{{ form.razon_social.value|default_if_none:'' }}" maxlength="200" autocomplete="organization" placeholder="Ej. Repuestos Bosch Colombia S.A.S." aria-label="Razón social"/>
                         {% include "usuarios/_errores.html" with campo=form.razon_social %}
 
                         <label>NIT o identificación legal del negocio</label>
                         <input type="text" name="nit" value="{{ form.nit.value|default_if_none:'' }}" maxlength="10" inputmode="numeric"
                                pattern="[0-9]{10}" title="NIT de 9 dígitos más el dígito de verificación (10 números)"
-                               autocomplete="off" oninput="this.value = this.value.replace(/[^0-9]/g, '')"/>
+                               autocomplete="off" oninput="this.value = this.value.replace(/[^0-9]/g, '')" aria-label="NIT o identificación legal del negocio"/>
                         {% include "usuarios/_errores.html" with campo=form.nit %}
 
                         <label>Tipo de aliado</label>
@@ -193,19 +214,19 @@
                         <input type="text" name="telefono" value="{{ form.telefono.value|default_if_none:'' }}" maxlength="10" inputmode="numeric" autocomplete="tel"
                                pattern="(3[0-9]{9}|[0-9]{7}|[0-9]{10})"
                                title="Celular de 10 dígitos que empiece por 3, o fijo de 7 o 10 dígitos"
-                               oninput="this.value = this.value.replace(/[^0-9]/g, '')"/>
+                               oninput="this.value = this.value.replace(/[^0-9]/g, '')" aria-label="Teléfono / WhatsApp comercial"/>
                         {% include "usuarios/_errores.html" with campo=form.telefono %}
 
                         <label>Dirección del negocio</label>
                         <input type="text" name="direccion_negocio" value="{{ form.direccion_negocio.value|default_if_none:'' }}" maxlength="120"
                                autocomplete="street-address" pattern="[A-Za-zÀ-ÿÑñ0-9#\-., ]{2,120}"
                                title="Solo letras, números, espacios y los símbolos # - . ,"
-                               placeholder="Ej. Av. Caracas # 45-20, Local 3"/>
+                               placeholder="Ej. Av. Caracas # 45-20, Local 3" aria-label="Dirección del negocio"/>
                         {% include "usuarios/_errores.html" with campo=form.direccion_negocio %}
 
                         <label>Logo o foto del local (opcional)</label>
                         <input type="file" name="foto_perfil" accept="image/jpeg,image/png,image/webp"
-                               data-foto-perfil data-vista-preview="previewFotoAliado" data-vista-estado="estadoFotoAliado"/>
+                               data-foto-perfil data-vista-preview="previewFotoAliado" data-vista-estado="estadoFotoAliado" aria-label="Logo o foto del local"/>
                         <img class="foto-preview" id="previewFotoAliado" alt="Vista previa de la foto del local" hidden>
                         <small class="txt-s fs11" id="estadoFotoAliado" aria-live="polite">JPG, PNG o WebP · máximo 5 MB. Se recorta a un cuadro.</small>
                         {% include "usuarios/_errores.html" with campo=form.foto_perfil %}
@@ -215,9 +236,9 @@
                     </div>
 
                     <div class="dflex jcsb mt25">
-                        <button type="button" class="btn-hero-secundario btn-paso" onclick="pasoAnterior()">Atrás</button>
-                        <button type="button" class="btn-hero-principal btn-paso" id="btnContinuar2" onclick="siguientePaso()">Continuar</button>
-                        <button type="submit" class="btn-hero-principal btn-paso dnon" id="btnRegistrarCliente">Registrarme</button>
+                        <button type="button" class="btn--secundario btn-paso" onclick="pasoAnterior()">Atrás</button>
+                        <button type="button" class="btn btn-paso" id="btnContinuar2" onclick="siguientePaso()">Continuar</button>
+                        <button type="submit" class="btn btn-paso dnon" id="btnRegistrarCliente">Registrarme</button>
                     </div>
                 </div>
 
@@ -239,15 +260,15 @@
                         <input type="text" name="numero_documento" id="numeroDocumento" value="{{ form.numero_documento.value|default_if_none:'' }}"
                                maxlength="15" inputmode="numeric" autocomplete="off"
                                pattern="[1-9][0-9]{5,9}" title="Cédula de 6 a 10 dígitos, sin cero inicial"
-                               oninput="this.value = this.value.replace(/[^A-Za-z0-9]/g, '')"/>
+                               oninput="this.value = this.value.replace(/[^A-Za-z0-9]/g, '')" aria-label="Número de documento"/>
                         {% include "usuarios/_errores.html" with campo=form.numero_documento %}
 
                         <label>Foto del documento (frente)</label>
-                        <input type="file" name="documento" id="documentoFile" accept="image/*"/>
+                        <input type="file" name="documento" id="documentoFile" accept="image/*" aria-label="Documento de identidad"/>
                         {% include "usuarios/_errores.html" with campo=form.documento %}
 
                         <label>Selfie de verificación</label>
-                        <input type="file" name="selfie" id="selfieFile" accept="image/*"/>
+                        <input type="file" name="selfie" id="selfieFile" accept="image/*" aria-label="Selfie de identidad"/>
                         {% include "usuarios/_errores.html" with campo=form.selfie %}
 
                         <p class="txt-s fs12 mt10">Tu cuenta quedará en revisión hasta confirmar tu identidad.</p>
@@ -257,15 +278,15 @@
                         <p class="txt-nar fs13 fw700 mb15">DOCUMENTO LEGAL DEL NEGOCIO</p>
 
                         <label>RUT o cámara de comercio</label>
-                        <input type="file" name="documento_legal" id="documentoLegalFile" accept="image/*,application/pdf"/>
+                        <input type="file" name="documento_legal" id="documentoLegalFile" accept="image/*,application/pdf" aria-label="RUT o cámara de comercio"/>
                         {% include "usuarios/_errores.html" with campo=form.documento_legal %}
 
                         <p class="txt-s fs12 mt10">Documento que acredita tu negocio. No se pide documento personal ni selfie.</p>
                     </div>
 
                     <div class="dflex jcsb mt25">
-                        <button type="button" class="btn-hero-secundario btn-paso" onclick="pasoAnterior()">Atrás</button>
-                        <button type="submit" class="btn-hero-principal btn-paso" id="btnRegistrar">Registrarme</button>
+                        <button type="button" class="btn--secundario btn-paso" onclick="pasoAnterior()">Atrás</button>
+                        <button type="submit" class="btn btn-paso" id="btnRegistrar">Registrarme</button>
                     </div>
                 </div>
             </form>
@@ -353,7 +374,10 @@
         var banner = document.getElementById('errorPaso');
         banner.textContent = mensaje || '';
         banner.classList.toggle('dnon', !mensaje);
-        if (mensaje) { banner.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+        if (mensaje) {
+            banner.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            if (window.cambellToast) { window.cambellToast(mensaje, 'error'); }
+        }
     }
 
     function etiquetaDe(campo) {

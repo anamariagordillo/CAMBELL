@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block titulo %}Completa tu registro - Cambell{% endblock %}
+
+{% block contenido %}
+    <section class="auth-container">
+        <div class="auth-card maxw560">
+            <header class="page-cabecera">
+                <div class="page-cabecera__texto">
+                    <h1>Completa tu registro</h1>
+                    <p class="txt-s fs14">
+                        Recibimos tu correo verificado de Google. Elige cómo quieres usar
+                        Cambell y completa los mismos datos que pedimos en el registro normal.
+                    </p>
+                </div>
+            </header>
+
+            {% for mensaje in messages %}
+                <p class="{% if mensaje.tags == 'error' %}banner-error{% else %}banner-ok{% endif %} br6 fs14 p12 mb15">{{ mensaje }}</p>
+            {% endfor %}
+
+            <form method="post" action="{% url 'socialaccount_signup' %}" enctype="multipart/form-data" id="formCompletar">
+                {% csrf_token %}
+                {% include "usuarios/_campos_completar.html" with texto_boton="Crear cuenta" %}
+            </form>
+
+            <p class="txt-s fs12 mt12">
+                Si eliges <strong>Trabajador</strong>, tu cuenta quedará pendiente hasta
+                validar tu documento y tu selfie.
+            </p>
+        </div>
+    </section>
+{% endblock %}

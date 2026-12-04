@@ -30,9 +30,28 @@ def _buscar(usuario_id):
 # ------------------------------------------------------------------ Verificaciones
 def listar_pendientes():
     """Trabajadores que esperan que un administrador valide su identidad."""
-    return Usuario.objects.filter(
-        rol=Rol.TRABAJADOR, estado_verificacion=EstadoVerificacion.PENDIENTE
-    ).order_by("id")
+    trabajadores = list(
+        Usuario.objects.filter(
+            rol=Rol.TRABAJADOR, estado_verificacion=EstadoVerificacion.PENDIENTE
+        ).order_by("id")
+    )
+    if not trabajadores:
+        return trabajadores
+
+    from usuarios.models import Verificacion
+
+    ids = [t.id for t in trabajadores]
+    verificaciones = (
+        Verificacion.objects.filter(trabajador_id__in=ids)
+        .order_by("trabajador_id", "-fecha_creacion", "-id")
+    )
+    ultima_por_trabajador = {}
+    for verificacion in verificaciones:
+        ultima_por_trabajador.setdefault(verificacion.trabajador_id, verificacion)
+
+    for trabajador in trabajadores:
+        trabajador.ultima_verificacion = ultima_por_trabajador.get(trabajador.id)
+    return trabajadores
 
 
 def _cambiar_verificacion(usuario_id, estado, mensaje):

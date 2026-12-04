@@ -22,6 +22,7 @@ def _validar_evidencia(archivo):
 
 def finalizar_trabajo(solicitud_id, trabajador, codigo, evidencia):
     """Valida todo y marca el trabajo como COMPLETADA. Si algo falla, lanza ErrorSolicitud."""
+    servicios.exigir_trabajador_aprobado(trabajador, "finalizar")
     codigo = (codigo or "").strip()
     if not codigo:
         raise ErrorSolicitud("Debes ingresar el código de finalización.")

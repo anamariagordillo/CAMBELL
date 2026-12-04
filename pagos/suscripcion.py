@@ -13,7 +13,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from mensajeria.servicios import crear_notificacion
-from usuarios.models import Rol, Usuario
+from usuarios.models import EstadoVerificacion, Rol, Usuario
 
 from .models import Suscripcion
 from .servicios import ErrorPago
@@ -52,9 +52,13 @@ def esta_activa(usuario):
 
 
 def _exigir_trabajador(usuario):
-    """El plan premium es un beneficio de los trabajadores, no de clientes ni aliados."""
+    """El plan premium es un beneficio de los trabajadores aprobados."""
     if usuario.rol != Rol.TRABAJADOR:
         raise ErrorPago("Solo los trabajadores pueden contratar la suscripción premium.")
+    if usuario.estado_verificacion != EstadoVerificacion.APROBADO:
+        raise ErrorPago(
+            "Debes tener la verificación APROBADA para contratar la suscripción premium."
+        )
 
 
 def _sumar_un_mes(momento):

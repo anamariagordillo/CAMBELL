@@ -38,7 +38,7 @@ def _buscar(solicitud_id):
         raise ErrorSolicitud("Solicitud no encontrada")
 
 
-def _exigir_trabajador_aprobado(trabajador, accion):
+def exigir_trabajador_aprobado(trabajador, accion):
     if trabajador is None or trabajador.rol != Rol.TRABAJADOR:
         raise ErrorSolicitud(f"Solo un trabajador puede {accion} solicitudes.")
     if trabajador.estado_verificacion != EstadoVerificacion.APROBADO:
@@ -71,7 +71,8 @@ def crear_solicitud(cliente, **datos):
 @transaction.atomic
 def aceptar(solicitud_id, trabajador):
     """Un trabajador aprobado toma la solicitud. Si dos la aceptan a la vez, solo gana uno."""
-    _exigir_trabajador_aprobado(trabajador, "aceptar")
+    exigir_trabajador_aprobado(trabajador, "aceptar")
+
 
     # Una sola operación en la base de datos: "si sigue pendiente y sin dueño, asígnala".
     afectadas = Solicitud.objects.filter(
@@ -90,7 +91,7 @@ def aceptar(solicitud_id, trabajador):
 
 def rechazar(solicitud_id, motivo, trabajador):
     """El trabajador descarta una solicitud pendiente; vuelve a quedar disponible."""
-    _exigir_trabajador_aprobado(trabajador, "rechazar")
+    exigir_trabajador_aprobado(trabajador, "rechazar")
     # Actualización condicional: si otra persona la aceptó mientras tanto, no se pisa.
     afectadas = Solicitud.objects.filter(
         pk=solicitud_id, estado=EstadoSolicitud.PENDIENTE
@@ -125,6 +126,7 @@ def cancelar(solicitud_id, cliente):
 
 def liberar(solicitud_id, trabajador):
     """El trabajador suelta un trabajo que había aceptado; vuelve a estar disponible."""
+    exigir_trabajador_aprobado(trabajador, "liberar")
     solicitud = _buscar(solicitud_id)
     if solicitud.trabajador_id != trabajador.id:
         raise ErrorSolicitud("Solo el trabajador asignado puede liberar este trabajo.")

@@ -27,7 +27,7 @@ class SolicitudMejorasTests(TestCase):
         self.assertContains(respuesta, 'data-ejemplo="0"')
         self.assertContains(respuesta, 'id="btnMiUbicacion"')
         self.assertContains(respuesta, 'id="sugerenciasDireccion"')
-        self.assertContains(respuesta, f"0 / {DESCRIPCION_MINIMA} caracteres mínimos")
+        self.assertContains(respuesta, f"0 / {DESCRIPCION_MINIMA} mínimo")
         self.assertContains(respuesta, "Usar mi ubicación actual")
 
     def test_el_javascript_actualiza_el_punto_en_tiempo_real_y_valida_la_zona(self):

@@ -45,6 +45,7 @@ def _fecha(valor):
 def verificaciones(request):
     return render(request, "panel_admin/verificaciones.html", {
         "trabajadores": servicios.listar_pendientes(),
+        "umbral_verificacion_facial": settings.UMBRAL_VERIFICACION_FACIAL,
     })
 
 

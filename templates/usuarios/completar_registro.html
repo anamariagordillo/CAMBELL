@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+
+{% block titulo %}Completa los datos de tu cuenta - Cambell{% endblock %}
+
+{% block contenido %}
+    <section class="auth-container">
+        <div class="auth-card maxw560">
+            <header class="page-cabecera">
+                <div class="page-cabecera__texto">
+                    <h1>Completa los datos de tu cuenta</h1>
+                    <p class="txt-s fs14">
+                        Tu cuenta se creó con Google y quedó incompleta. Completa lo que
+                        falta para poder usar todas las funciones de Cambell sin perder
+                        tu historial.
+                    </p>
+                </div>
+            </header>
+
+            {% for mensaje in messages %}
+                <p class="{% if mensaje.tags == 'error' %}banner-error{% else %}banner-ok{% endif %} br6 fs14 p12 mb15">{{ mensaje }}</p>
+            {% endfor %}
+
+            <form method="post" action="{% url 'usuarios:completar_registro' %}" enctype="multipart/form-data" id="formCompletar">
+                {% csrf_token %}
+                {% include "usuarios/_campos_completar.html" with texto_boton="Guardar y continuar" %}
+            </form>
+        </div>
+    </section>
+{% endblock %}

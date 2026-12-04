@@ -2,10 +2,12 @@
 import logging
 from datetime import date
 
+from django.conf import settings
 from django.contrib import messages
 from django.http import HttpResponse
 from django.shortcuts import redirect, render
 
+from config.limites import permitir
 from usuarios.models import Rol
 from usuarios.permisos import rol_requerido
 
@@ -37,6 +39,16 @@ def mis_ingresos(request):
 
 @rol_requerido(Rol.TRABAJADOR)
 def exportar_ingresos(request):
+    if not permitir(
+        f"exportacion:ingresos:{request.user.pk}",
+        settings.EXPORTACIONES_POR_MINUTO,
+    ):
+        messages.error(
+            request,
+            "Descargaste muchos reportes seguidos. Espera un minuto e inténtalo de nuevo.",
+        )
+        return redirect("pagos:ingresos")
+
     inicio, hoy = ingresos.rango_permitido(request.user)
     desde = _fecha(request.GET.get("desde"))
     hasta = _fecha(request.GET.get("hasta"))

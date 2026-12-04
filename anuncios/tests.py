@@ -10,14 +10,19 @@ from usuarios.models import EstadoVerificacion, Rol, Usuario
 
 from .models import Anuncio
 
-PASSWORD = "Clave1234"
+PASSWORD = "Clave1234!"
 MEDIA_TEMPORAL = tempfile.mkdtemp()
 
 
+# PNG real de 1x1: la validación revisa el contenido, no solo la extensión.
+PNG = bytes.fromhex(
+    "89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de"
+    "0000000c49444154789c63f8ffff3f0005fe02fe0def46b80000000049454e44ae426082"
+)
+
+
 def imagen(nombre="anuncio.png"):
-    return SimpleUploadedFile(
-        nombre, b"\x89PNG\r\n\x1a\n" + b"0" * 32, content_type="image/png"
-    )
+    return SimpleUploadedFile(nombre, PNG, content_type="image/png")
 
 
 def crear_usuario(correo, rol, **extra):
@@ -72,6 +77,17 @@ class AnunciosTests(TestCase):
         r = self.client.post(reverse("anuncios:nuevo"), self.datos(titulo="   "))
         self.assertEqual(r.status_code, 200)
         self.assertIn("titulo", r.context["form"].errors)
+        self.assertFalse(Anuncio.objects.exists())
+
+    def test_imagen_con_contenido_falso_se_rechaza(self):
+        self.client.force_login(self.aliado)
+        falso = SimpleUploadedFile(
+            "anuncio.png", b"<html>no soy una imagen</html>", content_type="image/png"
+        )
+        r = self.client.post(reverse("anuncios:nuevo"), self.datos(imagen=falso))
+
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("imagen", r.context["form"].errors)
         self.assertFalse(Anuncio.objects.exists())
 
     def test_otro_rol_no_puede_publicar(self):

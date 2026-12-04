@@ -5,17 +5,20 @@
 {% block contenido %}
     <section class="auth-container">
         <div class="auth-card">
-            <h2>Editar mis datos</h2>
-
+            <header class="page-cabecera">
+                <div class="page-cabecera__texto">
+                    <h1>Editar mis datos</h1>
+                </div>
+            </header>
             {% include "_mensajes.html" %}
 
             {% if form.non_field_errors %}
-                <p class="sup-err txt-err br8 p12 mb15">
+                <p class="banner-error">
                     {% for error in form.non_field_errors %}{{ error }}{% endfor %}
                 </p>
             {% endif %}
 
-            <form method="post" action="{% url 'usuarios:editar_perfil' %}" novalidate>
+            <form method="post" action="{% url 'usuarios:editar_perfil' %}" enctype="multipart/form-data" data-validar novalidate>
                 {% csrf_token %}
 
                 <label for="{{ form.nombre.id_for_label }}">Nombre completo</label>
@@ -38,7 +41,21 @@
                 {{ form.barrio }}
                 {% include "usuarios/_errores.html" with campo=form.barrio %}
 
-                <button type="submit" class="btn-hero-principal mt20 w100">Guardar cambios</button>
+                {% if user.foto_perfil %}
+                    <img class="foto-preview" src="{% url 'usuarios:foto_perfil' user.id %}"
+                         alt="Tu foto de perfil actual">
+                {% endif %}
+                <label for="{{ form.foto_perfil.id_for_label }}">
+                    Foto de perfil{% if user.es_trabajador %} (obligatoria){% else %} (opcional){% endif %}
+                </label>
+                {{ form.foto_perfil }}
+                <img class="foto-preview" id="previewFotoPerfil" alt="Vista previa de tu nueva foto" hidden>
+                <small class="txt-s fs11" id="estadoFotoPerfil" aria-live="polite">
+                    JPG, PNG o WebP · máximo 5 MB. La imagen se recorta a un cuadro antes de guardarse.
+                </small>
+                {% include "usuarios/_errores.html" with campo=form.foto_perfil %}
+
+                <button type="submit" class="btn mt20 w100">Guardar cambios</button>
             </form>
 
             <p class="auth-link">

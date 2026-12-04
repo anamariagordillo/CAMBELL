@@ -3,9 +3,15 @@
 Equivale a MensajeService y NotificacionService de la versión Java. Las reglas
 viven aquí (y no en las vistas) para poder probarlas por separado.
 """
+import logging
+
+from django.core.exceptions import ValidationError
 from django.db.models import Q
 
+from config.validadores import limpiar_texto
 from .models import Mensaje, Notificacion
+
+logger = logging.getLogger(__name__)
 
 # Los mismos tipos que usa la versión Java; sirven para filtrar la bandeja.
 TIPOS_NOTIFICACION = [
@@ -33,12 +39,20 @@ def crear_notificacion(usuario, tipo, mensaje, solicitud=None):
 
     tipo: ESTADO, ASIGNACION, CALIFICACION, PAGO, etc. (los mismos de la versión Java).
     """
-    return Notificacion.objects.create(
+    notificacion = Notificacion.objects.create(
         usuario=usuario,
         tipo=tipo,
         mensaje=mensaje[:500],  # el campo admite 500 caracteres
         solicitud=solicitud,
     )
+    # Push opcional (FCM). Si no está configurado, no hace nada.
+    try:
+        from .push import enviar_push
+
+        enviar_push(usuario, notificacion)
+    except Exception:  # pragma: no cover - nunca debe romper la notificación
+        logger.exception("Error enviando la notificación push")
+    return notificacion
 
 
 def listar_notificaciones(usuario, tipo=None):
@@ -131,8 +145,10 @@ def enviar_mensaje(solicitud, emisor, contenido):
     contenido = (contenido or "").strip()
     if not contenido:
         raise ErrorMensajeria("Escribe un mensaje antes de enviarlo.")
-    if len(contenido) > 2000:
-        raise ErrorMensajeria("El mensaje no puede superar los 2000 caracteres.")
+    try:
+        contenido = limpiar_texto(contenido, maximo=2000)
+    except ValidationError as error:
+        raise ErrorMensajeria(" ".join(error.messages))
 
     mensaje = Mensaje.objects.create(
         solicitud=solicitud, emisor=emisor, contenido=contenido

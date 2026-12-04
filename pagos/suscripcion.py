@@ -4,14 +4,16 @@ El cobro es simulado: no hay pasarela real. Por defecto siempre se aprueba; si s
 quiere probar el camino del rechazo, se baja PROBABILIDAD_PAGO_APROBADO en settings.
 """
 import calendar
-import random
+import secrets
 from datetime import timedelta
 from decimal import Decimal
 
 from django.conf import settings
+from django.db import transaction
 from django.utils import timezone
 
 from mensajeria.servicios import crear_notificacion
+from usuarios.models import EstadoVerificacion, Rol, Usuario
 
 from .models import Suscripcion
 from .servicios import ErrorPago
@@ -26,8 +28,12 @@ def probabilidad_aprobacion():
 
 
 def pago_aprobado():
-    """Simula la respuesta de la pasarela (siempre aprueba con la configuración por defecto)."""
-    return random.random() < probabilidad_aprobacion()
+    """Simula la respuesta de la pasarela (siempre aprueba con la configuración por defecto).
+
+    Se usa `secrets` en vez de `random`: aunque hoy es una simulación, una
+    decisión de pago no debe depender del generador predecible de Python.
+    """
+    return secrets.randbelow(10000) < int(probabilidad_aprobacion() * 10000)
 
 
 def de_usuario(usuario):
@@ -45,6 +51,16 @@ def esta_activa(usuario):
     )
 
 
+def _exigir_trabajador(usuario):
+    """El plan premium es un beneficio de los trabajadores aprobados."""
+    if usuario.rol != Rol.TRABAJADOR:
+        raise ErrorPago("Solo los trabajadores pueden contratar la suscripción premium.")
+    if usuario.estado_verificacion != EstadoVerificacion.APROBADO:
+        raise ErrorPago(
+            "Debes tener la verificación APROBADA para contratar la suscripción premium."
+        )
+
+
 def _sumar_un_mes(momento):
     """Suma un mes calendario, sin pasarse del último día del mes destino."""
     anio = momento.year + (momento.month // 12)
@@ -53,8 +69,13 @@ def _sumar_un_mes(momento):
     return momento.replace(year=anio, month=mes, day=dia)
 
 
+@transaction.atomic
 def contratar(usuario):
     """Cobra el primer mes y activa (o renueva) el plan premium."""
+    _exigir_trabajador(usuario)
+    # Se bloquea la fila del trabajador para que dos clics simultáneos no
+    # cobren y activen la suscripción dos veces.
+    Usuario.objects.select_for_update().filter(pk=usuario.pk).exists()
     if not pago_aprobado():
         raise ErrorPago(
             "Tu pago fue rechazado por la pasarela. Verifica tu método de pago e inténtalo de nuevo."
@@ -81,6 +102,7 @@ def contratar(usuario):
 
 def cancelar(usuario):
     """Apaga la renovación automática; los beneficios siguen hasta el vencimiento."""
+    _exigir_trabajador(usuario)
     suscripcion = de_usuario(usuario)
     if suscripcion is None:
         raise ErrorPago("No tienes una suscripción activa.")
@@ -123,9 +145,21 @@ def renovar_vencidas():
             continue
 
         ahora = timezone.now()
-        suscripcion.fecha_inicio = ahora
-        suscripcion.fecha_vencimiento = _sumar_un_mes(ahora)
-        suscripcion.save(update_fields=["fecha_inicio", "fecha_vencimiento"])
+        # Solo se renueva si la fecha sigue siendo la misma que se leyó: así dos
+        # ejecuciones simultáneas del cron no cobran el mes dos veces.
+        afectadas = Suscripcion.objects.filter(
+            pk=suscripcion.pk,
+            activa=True,
+            renovacion_automatica=True,
+            fecha_vencimiento=suscripcion.fecha_vencimiento,
+        ).update(
+            fecha_inicio=ahora,
+            fecha_vencimiento=_sumar_un_mes(ahora),
+        )
+        if not afectadas:
+            continue
+
+        suscripcion.refresh_from_db()
         crear_notificacion(
             suscripcion.trabajador, "SUSCRIPCION",
             f"Tu suscripción premium se renovó automáticamente "

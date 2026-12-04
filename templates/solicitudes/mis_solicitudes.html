@@ -4,8 +4,11 @@
 
 {% block contenido %}
     <section class="solicitudes-container">
-        <h2>Mis solicitudes</h2>
-
+        <header class="page-cabecera">
+            <div class="page-cabecera__texto">
+                <h1>Mis solicitudes</h1>
+            </div>
+        </header>
         <div class="filtros mb20">
             <span class="filtros-label">Filtrar:</span>
             <a href="{% url 'solicitudes:mis_solicitudes' %}" class="filtro-chip {% if not filtro_actual %}activo{% endif %}">Todas</a>
@@ -18,25 +21,19 @@
 
         {% include "_mensajes.html" %}
 
-        {% url 'pagos:suscripcion' as url_premium %}
-        {% if url_premium %}
-            <div class="sup br8 p16 mb15 dflex fww aci jcsb gap15">
-                <div class="flex1">
-                    <p class="m0 fw700 fs19"><span class="txt-nar">Hazte Premium</span> · Servicio prioritario y sin esperas</p>
-                    <p class="txt-s fs13 m4t0">Acuerda tarifas con tus trabajadores de confianza y recibe asistencia prioritaria en cada solicitud.</p>
-                </div>
-                <a href="{{ url_premium }}" class="btn-hero-principal wauto tdn">Ver planes premium</a>
-            </div>
-        {% endif %}
-
         {% for s in solicitudes %}
-            <div class="sup br8 p20 mb15">
+            <div class="tarjeta mb15">
                 <p><strong>{{ s.descripcion }}</strong></p>
                 <p>Zona: {{ s.zona }}</p>
                 <p>Estado: {{ s.get_estado_display }}</p>
 
                 {% if s.trabajador %}
                     <p>Trabajador asignado:
+                        {% if s.trabajador.foto_perfil %}
+                            <img class="foto-usuario-chico"
+                                 src="{% url 'usuarios:foto_perfil' s.trabajador.id %}"
+                                 alt="Foto de perfil de {{ s.trabajador.nombre }}">
+                        {% endif %}
                         {% url 'solicitudes:perfil_trabajador' s.id as url_perfil %}
                         {% if url_perfil %}
                             <a href="{{ url_perfil }}" class="txt-narc tdn">{{ s.trabajador.nombre }} (ver perfil)</a>
@@ -54,7 +51,7 @@
                     </div>
                 {% endif %}
 
-                <div class="sup br8 p12 mt10">
+                <div class="tarjeta p12 mt10">
                     <p class="fs12 m0"><span class="fw600">Método de pago: </span>
                         {% if s.metodo_pago %}
                             {{ s.metodo_pago.get_tipo_display }} · {{ s.metodo_pago.numero_enmascarado }} ({{ s.metodo_pago.titular }})
@@ -71,11 +68,16 @@
                 </div>
 
                 {% if s.estado == 'PENDIENTE' %}
-                    <form method="post" action="{% url 'solicitudes:cancelar' s.id %}" class="mt10">
-                        {% csrf_token %}
-                        <button type="submit" class="btn-hero-secundario wauto"
-                                onclick="return confirm('¿Seguro que quieres cancelar esta solicitud?');">Cancelar</button>
-                    </form>
+                    <div class="dflex fww gap10 mt10">
+                        <a href="{% url 'recomendacion:ver' s.id %}" class="btn--secundario dib tdn wauto">
+                            Ver trabajadores recomendados
+                        </a>
+                        <form method="post" action="{% url 'solicitudes:cancelar' s.id %}" class="m0">
+                            {% csrf_token %}
+                            <button type="submit" class="btn--secundario wauto"
+                                    onclick="return confirm('¿Seguro que quieres cancelar esta solicitud?');">Cancelar</button>
+                        </form>
+                    </div>
                 {% endif %}
 
                 {% if s.estado == 'COMPLETADA' and s.calificacion is None %}
@@ -90,8 +92,8 @@
                                 <option value="2">★★ Regular</option>
                                 <option value="1">★ Malo</option>
                             </select><br/><br/>
-                            <input type="text" name="comentario" maxlength="500" placeholder="Comentario (opcional)" class="campo txt-p p10 w100"/><br/><br/>
-                            <button type="submit" class="btn-hero-principal dib wauto">Enviar calificación</button>
+                            <input type="text" name="comentario" maxlength="500" placeholder="Comentario (opcional)" class="campo txt-p p10 w100" aria-label="Comentario"/><br/><br/>
+                            <button type="submit" class="btn dib wauto">Enviar calificación</button>
                         </form>
                     </div>
                 {% endif %}
@@ -105,14 +107,14 @@
 
                 <div class="dflex fww gap10 sep pt15 mt15">
                     {% url 'mensajeria:chat' s.id as url_chat %}
-                    {% if url_chat %}<a href="{{ url_chat }}" class="btn-hero-secundario dib tdn wauto">Ver mensajes</a>{% endif %}
+                    {% if url_chat %}<a href="{{ url_chat }}" class="btn--secundario dib tdn wauto">Ver mensajes</a>{% endif %}
 
                     {% if s.estado == 'COMPLETADA' %}
                         {% if s.pago %}
                             <span class="txt-ok">✓ Servicio pagado</span>
                         {% else %}
                             {% url 'pagos:pagar' s.id as url_pago %}
-                            {% if url_pago %}<a href="{{ url_pago }}" class="btn-hero-principal dib tdn wauto">Pagar servicio</a>{% endif %}
+                            {% if url_pago %}<a href="{{ url_pago }}" class="btn dib tdn wauto">Pagar servicio</a>{% endif %}
                         {% endif %}
                     {% endif %}
 
@@ -123,7 +125,9 @@
                 </div>
             </div>
         {% empty %}
-            <p class="no-solicitudes">Aún no tienes solicitudes para el filtro seleccionado.</p>
+            <div class="vacio">
+                <p class="no-solicitudes">Aún no tienes solicitudes para el filtro seleccionado.</p>
+            </div>
         {% endfor %}
     </section>
 {% endblock %}

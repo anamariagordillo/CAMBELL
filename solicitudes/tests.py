@@ -5,7 +5,7 @@ from mensajeria.models import Notificacion
 from usuarios.models import EstadoVerificacion, Rol, Usuario
 
 from . import servicios
-from .models import CategoriaServicio, EstadoSolicitud, Solicitud
+from .models import CategoriaServicio, Calificacion, EstadoSolicitud, MAX_DESCRIPCION, Solicitud
 from .servicios import ErrorSolicitud
 
 
@@ -107,6 +107,41 @@ class SolicitudesServicioTests(TestCase):
         with self.assertRaisesMessage(ErrorSolicitud, "entre 1 y 5"):
             servicios.calificar(s.id, 6, "", self.cliente)
 
+    def test_calificar_guarda_el_modelo_calificacion(self):
+        s = self.nueva()
+        servicios.aceptar(s.id, self.trabajador)
+        servicios.finalizar_con_evidencia(s.id, "evidencias/foto.png")
+
+        servicios.calificar(s.id, 4, "Buen trabajo", self.cliente)
+
+        calificacion = Calificacion.objects.get(solicitud=s)
+        self.assertEqual(calificacion.puntuacion, 4)
+        self.assertEqual(calificacion.comentario, "Buen trabajo")
+
+    def test_calificacion_no_numerica_no_rompe(self):
+        s = self.nueva()
+        servicios.aceptar(s.id, self.trabajador)
+        servicios.finalizar_con_evidencia(s.id, "evidencias/foto.png")
+
+        with self.assertRaisesMessage(ErrorSolicitud, "entre 1 y 5"):
+            servicios.calificar(s.id, "cinco", "", self.cliente)
+
+    def test_finalizar_con_evidencia_exige_estado_aceptada(self):
+        s = self.nueva()
+        with self.assertRaisesMessage(ErrorSolicitud, "ya no está en curso"):
+            servicios.finalizar_con_evidencia(s.id, "evidencias/foto.png")
+
+        s.refresh_from_db()
+        self.assertEqual(s.estado, EstadoSolicitud.PENDIENTE)
+
+    def test_no_se_libera_un_trabajo_completado(self):
+        s = self.nueva()
+        servicios.aceptar(s.id, self.trabajador)
+        servicios.finalizar_con_evidencia(s.id, "evidencias/foto.png")
+
+        with self.assertRaisesMessage(ErrorSolicitud, "que esté en curso"):
+            servicios.liberar(s.id, self.trabajador)
+
 
 class NuevaSolicitudVistaTests(TestCase):
     def setUp(self):
@@ -114,7 +149,7 @@ class NuevaSolicitudVistaTests(TestCase):
 
     def datos(self, **extra):
         datos = {
-            "descripcion": "Arreglar fuga del lavaplatos",
+            "descripcion": "Arreglar la fuga del lavaplatos de la cocina y revisar la tubería principal.",
             "categoria": "PLOMERIA",
             "localidad": "Chapinero",
             "barrio": "Marly",
@@ -158,6 +193,16 @@ class NuevaSolicitudVistaTests(TestCase):
         self.client.force_login(self.cliente)
         r = self.client.post(reverse("solicitudes:nueva"), self.datos(barrio="Barrio Inventado"))
         self.assertIn("barrio", r.context["form"].errors)
+
+    def test_descripcion_demasiado_larga_no_se_acepta(self):
+        self.client.force_login(self.cliente)
+        r = self.client.post(
+            reverse("solicitudes:nueva"),
+            self.datos(descripcion="a" * (MAX_DESCRIPCION + 1)),
+        )
+        self.assertEqual(r.status_code, 200)
+        self.assertIn("descripcion", r.context["form"].errors)
+        self.assertFalse(Solicitud.objects.exists())
 
     def test_un_trabajador_no_puede_crear_solicitudes(self):
         trabajador = crear_usuario("trab2@example.com", Rol.TRABAJADOR)

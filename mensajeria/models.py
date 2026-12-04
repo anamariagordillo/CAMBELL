@@ -1,6 +1,10 @@
+from functools import partial
+
 from django.conf import settings
 from django.db import models
 from django.utils import timezone
+
+from config.validadores import validar_texto_libre
 
 
 class Mensaje(models.Model):
@@ -10,7 +14,10 @@ class Mensaje(models.Model):
     emisor = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="mensajes_enviados"
     )
-    contenido = models.TextField(max_length=2000)
+    contenido = models.TextField(
+        max_length=2000,
+        validators=[partial(validar_texto_libre, maximo=2000)],
+    )
     fecha = models.DateTimeField(default=timezone.now)
     leido = models.BooleanField(default=False)
 

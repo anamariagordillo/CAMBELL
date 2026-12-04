@@ -1,6 +1,8 @@
 """Reglas de los reportes de seguridad (ReporteSeguridadService.java)."""
+from django.core.exceptions import ValidationError
 from django.db.models import Q
 
+from config.validadores import limpiar_texto
 from .models import ReporteSeguridad
 
 
@@ -25,8 +27,10 @@ def crear(reportante, reportado, motivo):
     motivo = (motivo or "").strip()
     if not motivo:
         raise ErrorReporte("Describe el motivo del reporte.")
-    if len(motivo) > 1000:
-        raise ErrorReporte("El motivo no puede superar los 1000 caracteres.")
+    try:
+        motivo = limpiar_texto(motivo, maximo=1000, minimo=5)
+    except ValidationError as error:
+        raise ErrorReporte(" ".join(error.messages))
     if reportante.id == reportado.id:
         raise ErrorReporte("No puedes reportarte a ti mismo.")
 

@@ -2,6 +2,7 @@
 import csv
 import io
 
+from django.conf import settings
 from django.utils import timezone
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
@@ -10,7 +11,8 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
-from xml.sax.saxutils import escape
+
+from config.exportacion import escapar_xml, texto_seguro
 
 MARCA = "Cambell"
 SLOGAN = "Conectamos el talento de tu barrio, con seguridad"
@@ -34,21 +36,43 @@ def etiqueta_periodo(desde, hasta):
     return f"{inicio} a {fin}"
 
 
+def _maximo_filas():
+    """Tope de filas por reporte: evita que una exportación agote CPU o memoria."""
+    return int(getattr(settings, "MAX_FILAS_EXPORTACION", 5000))
+
+
 def _filas(pagos):
-    """[(fecha, solicitud, cliente, monto, comision, neto), ...] y el total neto."""
-    filas, total = [], 0
+    """[(fecha, solicitud, cliente, monto, comision, neto), ...] y el total neto.
+
+    El total se calcula sobre todos los pagos; las filas visibles se recortan al
+    máximo permitido. Devuelve también cuántos pagos había en total para poder
+    avisar cuando el reporte quedó recortado.
+    """
+    total = 0
+    pagos = list(pagos)
     for p in pagos:
-        neto = p.neto_trabajador or 0
-        total += neto
+        total += p.neto_trabajador or 0
+
+    filas = []
+    for p in pagos[: _maximo_filas()]:
         filas.append((
             _fecha_hora(p.fecha_pago),
             p.solicitud.descripcion,
             p.cliente.nombre,
             p.monto_total or 0,
             p.comision or 0,
-            neto,
+            p.neto_trabajador or 0,
         ))
-    return filas, total
+    return filas, total, len(pagos)
+
+
+def _nota_recorte(filas, total_registros):
+    if total_registros <= len(filas):
+        return ""
+    return (
+        f"Nota: el reporte tiene {total_registros} pagos; se muestran los "
+        f"{len(filas)} más recientes por límite de seguridad."
+    )
 
 
 def _dinero(valor):
@@ -57,18 +81,24 @@ def _dinero(valor):
 
 # ---------------------------------------------------------------- CSV
 def generar_csv(pagos, trabajador, desde, hasta):
-    filas, total = _filas(pagos)
+    filas, total, total_registros = _filas(pagos)
     salida = io.StringIO()
     escritor = csv.writer(salida)
     escritor.writerow([MARCA])
     escritor.writerow([SLOGAN])
-    escritor.writerow([f"Reporte de ingresos - {trabajador.nombre}"])
+    escritor.writerow([f"Reporte de ingresos - {texto_seguro(trabajador.nombre)}"])
     escritor.writerow([f"Periodo: {etiqueta_periodo(desde, hasta)} | Generado: {_ahora()}"])
+    nota = _nota_recorte(filas, total_registros)
+    if nota:
+        escritor.writerow([nota])
     escritor.writerow([])
     escritor.writerow(COLUMNAS)
     for fecha, solicitud, cliente, monto, comision, neto in filas:
         # Números "limpios" (12345.60, sin separador de miles) para poder usarlos en una hoja de cálculo.
-        escritor.writerow([fecha, solicitud, cliente, f"{monto:.2f}", f"{comision:.2f}", f"{neto:.2f}"])
+        escritor.writerow([
+            fecha, texto_seguro(solicitud), texto_seguro(cliente),
+            f"{monto:.2f}", f"{comision:.2f}", f"{neto:.2f}",
+        ])
     escritor.writerow([])
     escritor.writerow(["Total neto", "", "", "", "", f"{total:.2f}"])
     # El BOM (\ufeff) hace que Excel en Windows muestre bien las tildes.
@@ -77,7 +107,7 @@ def generar_csv(pagos, trabajador, desde, hasta):
 
 # ---------------------------------------------------------------- Excel
 def generar_excel(pagos, trabajador, desde, hasta):
-    filas, total = _filas(pagos)
+    filas, total, total_registros = _filas(pagos)
     libro = Workbook()
     hoja = libro.active
     hoja.title = "Reporte de ingresos"
@@ -93,11 +123,18 @@ def generar_excel(pagos, trabajador, desde, hasta):
 
     fila_unida(1, MARCA, Font(size=18, bold=True, color=NARANJA_HEX))
     fila_unida(2, SLOGAN, Font(size=12, italic=True, color="6B6B6B"))
-    fila_unida(3, f"Reporte de ingresos - {trabajador.nombre}", Font(size=14, bold=True, color="1A1A1A"))
+    fila_unida(3, f"Reporte de ingresos - {texto_seguro(trabajador.nombre)}", Font(size=14, bold=True, color="1A1A1A"))
     fila_unida(4, f"Periodo: {etiqueta_periodo(desde, hasta)}   |   Generado: {_ahora()}",
                Font(size=11, color="666666"))
 
     encabezado = 5
+    nota = _nota_recorte(filas, total_registros)
+    if nota:
+        hoja.merge_cells(start_row=encabezado, start_column=1, end_row=encabezado, end_column=6)
+        celda = hoja.cell(row=encabezado, column=1, value=nota)
+        celda.font = Font(size=10, italic=True, color="8A8A8A")
+        encabezado += 1
+
     relleno_naranja = PatternFill("solid", start_color=NARANJA_HEX)
     for c, titulo in enumerate(COLUMNAS, start=1):
         celda = hoja.cell(row=encabezado, column=c, value=titulo)
@@ -108,7 +145,10 @@ def generar_excel(pagos, trabajador, desde, hasta):
     fila = encabezado + 1
     zebra = PatternFill("solid", start_color="FFF6EE")
     for i, (fecha, solicitud, cliente, monto, comision, neto) in enumerate(filas):
-        valores = [fecha, solicitud, cliente, float(monto), float(comision), float(neto)]
+        valores = [
+            fecha, texto_seguro(solicitud), texto_seguro(cliente),
+            float(monto), float(comision), float(neto),
+        ]
         for c, valor in enumerate(valores, start=1):
             celda = hoja.cell(row=fila, column=c, value=valor)
             if c >= 4:
@@ -134,7 +174,7 @@ def generar_excel(pagos, trabajador, desde, hasta):
 
 # ---------------------------------------------------------------- PDF
 def generar_pdf(pagos, trabajador, desde, hasta):
-    filas, total = _filas(pagos)
+    filas, total, total_registros = _filas(pagos)
     salida = io.BytesIO()
     documento = SimpleDocTemplate(
         salida, pagesize=A4, leftMargin=36, rightMargin=36, topMargin=40, bottomMargin=40,
@@ -152,7 +192,7 @@ def generar_pdf(pagos, trabajador, desde, hasta):
     estilo_pie = ParagraphStyle("pie", fontName="Helvetica", fontSize=8, textColor=colors.HexColor("#8A8A8A"))
 
     def celda(valor):
-        return Paragraph(escape(str(valor)), estilo_celda)
+        return Paragraph(escapar_xml(str(valor)), estilo_celda)
 
     elementos = [
         Paragraph(MARCA, estilo_marca),
@@ -178,7 +218,7 @@ def generar_pdf(pagos, trabajador, desde, hasta):
     estilo_encabezado = ParagraphStyle(
         "encabezado", parent=estilo_celda, fontName="Helvetica-Bold", textColor=colors.white
     )
-    tabla_datos = [[Paragraph(escape(c), estilo_encabezado) for c in COLUMNAS]]
+    tabla_datos = [[Paragraph(escapar_xml(c), estilo_encabezado) for c in COLUMNAS]]
     for fecha, solicitud, cliente, monto, comision, neto in filas:
         tabla_datos.append([
             celda(fecha), celda(solicitud), celda(cliente),
@@ -189,7 +229,7 @@ def generar_pdf(pagos, trabajador, desde, hasta):
     )
     # El total ocupa toda la fila para que el valor nunca se parta en dos líneas.
     tabla_datos.append([
-        Paragraph(f'Total neto&nbsp;&nbsp;&nbsp;<font color="#FF6B00">$ {escape(_dinero(total))}</font>',
+        Paragraph(f'Total neto&nbsp;&nbsp;&nbsp;<font color="#FF6B00">$ {escapar_xml(_dinero(total))}</font>',
                   estilo_total),
         "", "", "", "", "",
     ])
@@ -210,8 +250,13 @@ def generar_pdf(pagos, trabajador, desde, hasta):
 
     tabla = Table(tabla_datos, colWidths=anchos, repeatRows=1)
     tabla.setStyle(TableStyle(estilos))
-    elementos += [tabla, Spacer(1, 12),
-                  Paragraph("Documento generado por Cambell - Servicios a domicilio.", estilo_pie)]
+    elementos += [tabla, Spacer(1, 12)]
+    nota = _nota_recorte(filas, total_registros)
+    if nota:
+        elementos += [Paragraph(escapar_xml(nota), estilo_pie), Spacer(1, 6)]
+    elementos += [
+        Paragraph("Documento generado por Cambell - Servicios a domicilio.", estilo_pie),
+    ]
 
     documento.build(elementos)
     return salida.getvalue()

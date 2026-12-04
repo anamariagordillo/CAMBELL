@@ -19,19 +19,27 @@ from .estrategias_verificacion import (
 )
 from .models import Archivo, EstadoVerificacion, Rol, Usuario, Verificacion
 from .verificacion_facial import (
+    ResultadoVerificacion,
     evaluar_automatica,
     evaluar_y_registrar,
+    mensaje_resultado,
     registrar_archivo,
 )
+from .verificacion_facial import IntentoVerificacion
 
-PASSWORD = "Clave1234"
+PASSWORD = "Clave1234!"
 MEDIA_TEMPORAL = tempfile.mkdtemp()
 
 
+# PNG real de 1x1: la validación revisa el contenido, no solo la extensión.
+PNG = bytes.fromhex(
+    "89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de"
+    "0000000c49444154789c63f8ffff3f0005fe02fe0def46b80000000049454e44ae426082"
+)
+
+
 def imagen(nombre="foto.png"):
-    return SimpleUploadedFile(
-        nombre, b"\x89PNG\r\n\x1a\n" + b"0" * 32, content_type="image/png"
-    )
+    return SimpleUploadedFile(nombre, PNG, content_type="image/png")
 
 
 def crear_trabajador(correo, con_archivos=False, **extra):
@@ -60,6 +68,19 @@ class EstrategiaFija(EstrategiaVerificacion):
 
     def verificar(self, ruta_documento, ruta_selfie):
         return self.valor
+
+
+class SeguridadDeUrlTests(TestCase):
+    def test_no_abre_una_url_con_esquema_peligroso(self):
+        estrategia = VerificacionFacePlusPlus("clave", "secreto", "file:///etc/passwd")
+        with mock.patch(
+            "usuarios.estrategias_verificacion._cuerpo_multipart",
+            return_value=(b"", "multipart/form-data"),
+        ), mock.patch("urllib.request.urlopen") as abrir:
+            resultado = estrategia.verificar("documento.jpg", "selfie.jpg")
+
+        self.assertEqual(resultado, -1.0)
+        abrir.assert_not_called()
 
 
 class SeleccionDeEstrategiaTests(TestCase):
@@ -129,14 +150,30 @@ class EvaluacionAutomaticaTests(TestCase):
             "a.png", "b.png", "1012345678", estrategia=EstrategiaFija(60)
         )
         self.assertEqual(resultado.estado, EstadoVerificacion.PENDIENTE)
+        self.assertEqual(resultado.confianza, 60.0)
         self.assertIn("60.0%", resultado.motivo)
+        mensaje = mensaje_resultado(resultado)
+        self.assertIn("Similitud facial: 60.0%", mensaje)
+        self.assertIn("umbral: 75%", mensaje)
+        self.assertIn("revisión", mensaje.lower())
+
+    def test_servicio_sin_respuesta_guarda_null_y_no_muestra_porcentaje(self):
+        trabajador = crear_trabajador("fallo@example.com", con_archivos=True)
+        intento = evaluar_y_registrar(trabajador, estrategia=EstrategiaFija(-1))
+        trabajador.refresh_from_db()
+        self.assertEqual(trabajador.estado_verificacion, EstadoVerificacion.PENDIENTE)
+        self.assertIsNone(intento.verificacion.porcentaje_coincidencia)
+        self.assertIsNone(intento.resultado.confianza)
+        self.assertIn("No se pudo calcular la similitud", mensaje_resultado(intento.resultado))
 
     def test_servicio_sin_respuesta_no_rechaza(self):
         resultado = evaluar_automatica(
             "a.png", "b.png", "1012345678", estrategia=EstrategiaFija(-1)
         )
         self.assertEqual(resultado.estado, EstadoVerificacion.PENDIENTE)
-        self.assertIn("no pudo completarse", resultado.motivo)
+        self.assertIsNone(resultado.confianza)
+        self.assertIn("No se pudo calcular la similitud", resultado.motivo)
+        self.assertIn("No se pudo calcular la similitud", mensaje_resultado(resultado))
 
 
 @override_settings(MEDIA_ROOT=MEDIA_TEMPORAL)
@@ -151,32 +188,39 @@ class RegistroDeVerificacionTests(TestCase):
         self.assertIsNone(evaluar_y_registrar(trabajador))
         self.assertFalse(Verificacion.objects.exists())
 
+    @override_settings(FACEPP_API_KEY="", FACEPP_API_SECRET="")
     def test_evaluar_y_registrar_guarda_estado_y_expediente(self):
         trabajador = crear_trabajador("trabajador@example.com", con_archivos=True)
-        verificacion = evaluar_y_registrar(trabajador)
+        intento = evaluar_y_registrar(trabajador)
 
         trabajador.refresh_from_db()
         self.assertEqual(trabajador.estado_verificacion, EstadoVerificacion.PENDIENTE)
-        self.assertEqual(verificacion.estado, Verificacion.Estado.PENDIENTE)
-        self.assertEqual(verificacion.origen, Verificacion.Origen.MANUAL)
-        self.assertIsNotNone(verificacion.documento)
-        self.assertIsNotNone(verificacion.selfie)
+        self.assertEqual(intento.verificacion.estado, Verificacion.Estado.PENDIENTE)
+        self.assertEqual(intento.verificacion.origen, Verificacion.Origen.MANUAL)
+        self.assertIsNone(intento.verificacion.porcentaje_coincidencia)
+        self.assertIsNotNone(intento.verificacion.documento)
+        self.assertIsNotNone(intento.verificacion.selfie)
+        self.assertIn("No se pudo calcular la similitud", mensaje_resultado(intento.resultado))
         self.assertEqual(
             Archivo.objects.filter(propietario=trabajador, vigente=True).count(), 2
         )
 
     def test_una_estrategia_automatica_aprueba_y_guarda_el_porcentaje(self):
         trabajador = crear_trabajador("auto@example.com", con_archivos=True)
-        verificacion = evaluar_y_registrar(
+        intento = evaluar_y_registrar(
             trabajador, estrategia=EstrategiaFija(92.4)
         )
 
         trabajador.refresh_from_db()
         self.assertEqual(trabajador.estado_verificacion, EstadoVerificacion.APROBADO)
-        self.assertEqual(verificacion.origen, Verificacion.Origen.AUTOMATICA)
-        self.assertEqual(verificacion.estado, Verificacion.Estado.APROBADA)
-        self.assertEqual(verificacion.porcentaje_coincidencia, 92.4)
-        self.assertIsNotNone(verificacion.fecha_decision)
+        self.assertEqual(intento.verificacion.origen, Verificacion.Origen.AUTOMATICA)
+        self.assertEqual(intento.verificacion.estado, Verificacion.Estado.APROBADA)
+        self.assertEqual(intento.verificacion.porcentaje_coincidencia, 92.4)
+        self.assertIsNotNone(intento.verificacion.fecha_decision)
+        mensaje = mensaje_resultado(intento.resultado)
+        self.assertIn("Similitud facial: 92.4%", mensaje)
+        self.assertIn("umbral: 75%", mensaje)
+        self.assertIn("aprobada", mensaje.lower())
 
     def test_un_nuevo_intento_desmarca_los_archivos_anteriores(self):
         trabajador = crear_trabajador("version@example.com", con_archivos=True)
@@ -225,6 +269,7 @@ class VerificacionEnElRegistroTests(TestCase):
             "numero_documento": "1012345678",
             "documento": imagen("doc.png"),
             "selfie": imagen("selfie.png"),
+            "foto_perfil": imagen("perfil.png"),
             "acepta_terminos": "true",
             "acepta_datos": "true",
         }
@@ -236,6 +281,7 @@ class VerificacionEnElRegistroTests(TestCase):
         evaluar.assert_called_once()
         self.assertEqual(evaluar.call_args.args[0].correo, "luis@example.com")
 
+    @override_settings(FACEPP_API_KEY="", FACEPP_API_SECRET="")
     def test_el_registro_deja_el_expediente_manual(self):
         self.client.post(reverse("usuarios:registro"), self.datos_trabajador())
         trabajador = Usuario.objects.get(correo="luis@example.com")
@@ -256,6 +302,7 @@ class ReintentoConEstrategiaTests(TestCase):
         super().tearDownClass()
         shutil.rmtree(MEDIA_TEMPORAL, ignore_errors=True)
 
+    @override_settings(ANTECEDENTES_API_URL="")
     @mock.patch(
         "usuarios.verificacion_facial.estrategia_actual",
         return_value=EstrategiaFija(99),
@@ -269,6 +316,7 @@ class ReintentoConEstrategiaTests(TestCase):
         r = self.client.post(
             reverse("verificacion:reintentar"),
             {"documento": imagen("documento.png"), "selfie": imagen("selfie.png")},
+            follow=True,
         )
         self.assertRedirects(r, reverse("solicitudes:disponibles"))
 
@@ -277,3 +325,5 @@ class ReintentoConEstrategiaTests(TestCase):
         verificacion = Verificacion.objects.get(trabajador=trabajador)
         self.assertEqual(verificacion.estado, Verificacion.Estado.APROBADA)
         self.assertEqual(verificacion.porcentaje_coincidencia, 99.0)
+        mensajes = [m.message for m in r.context["messages"]]
+        self.assertTrue(any("Similitud facial: 99.0%" in m and "aprobada" in m.lower() for m in mensajes))

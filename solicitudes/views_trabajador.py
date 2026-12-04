@@ -1,13 +1,15 @@
 """Pantallas y acciones del trabajador (disponibles, aceptar, rechazar, mis trabajos)."""
 from django.contrib import messages
+from django.core.exceptions import ValidationError
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
+from config.validadores import limpiar_texto
 from usuarios.localidades import localidades_para_mapa, nombres_localidades
 from usuarios.models import EstadoVerificacion, Rol
 from usuarios.permisos import rol_requerido
 
-from . import consultas, servicios
+from . import consultas, historial, servicios
 from .filtros import FiltroDisponiblesForm
 from .models import CategoriaServicio, EstadoSolicitud
 from .servicios import ErrorSolicitud
@@ -76,6 +78,11 @@ def rechazar(request, solicitud_id):
         messages.error(request, "Debes indicar el motivo del rechazo.")
         return redirect("solicitudes:disponibles")
     try:
+        motivo = limpiar_texto(motivo, maximo=500, minimo=5)
+    except ValidationError as error:
+        messages.error(request, " ".join(error.messages))
+        return redirect("solicitudes:disponibles")
+    try:
         servicios.rechazar(solicitud_id, motivo, request.user)
         messages.success(request, "Rechazaste la solicitud. Quedó disponible para otros trabajadores.")
     except ErrorSolicitud as error:
@@ -112,9 +119,19 @@ def mis_trabajos(request):
 
 @rol_requerido(Rol.TRABAJADOR)
 def historial_trabajos(request):
+    filtros = historial.leer_filtros(request)
     return render(request, "solicitudes/historial_trabajos.html", {
-        "historial": consultas.historial_del_trabajador(request.user),
+        "historial": historial.filtrar(
+            consultas.historial_del_trabajador(request.user), filtros
+        ),
+        "filtros": filtros,
+        "estados": historial.OPCIONES_ESTADO,
     })
+
+
+@rol_requerido(Rol.TRABAJADOR)
+def historial_trabajos_pdf(request):
+    return historial.exportar(request, para_trabajador=True)
 
 
 @require_POST

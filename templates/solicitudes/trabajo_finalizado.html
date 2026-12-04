@@ -4,13 +4,13 @@
 
 {% block contenido %}
     <section class="p60 maxw640 mxa">
-        <div class="sup br8 p25 mt25">
+        <div class="tarjeta p25 mt25">
             <h2 class="m0">Trabajo finalizado</h2>
             <p class="txt-s mt6">{{ solicitud.descripcion }}</p>
         </div>
 
         {% if solicitud.pago and solicitud.pago.estado == 'COMPLETADO' %}
-            <div class="sup-ok txt-ok br8 p20 mb20 mt20">
+            <div class="banner-ok br8 p20 mb20 mt20">
                 <p class="fw600 m0">Pago recibido</p>
                 <p class="m6t0">
                     El cliente ya pagó este servicio.
@@ -19,11 +19,11 @@
                 </p>
                 {% url 'pagos:comprobante' solicitud.pago.id as url_comprobante %}
                 {% if url_comprobante %}
-                    <a href="{{ url_comprobante }}" class="btn-hero-principal dib mt15 wauto">Ver comprobante</a>
+                    <a href="{{ url_comprobante }}" class="btn dib mt15 wauto">Ver comprobante</a>
                 {% endif %}
             </div>
         {% else %}
-            <div class="sup-ok txt-ok br8 p20 mb20 mt20">
+            <div class="banner-ok br8 p20 mb20 mt20">
                 <p class="fw600 m0">El trabajo ha sido finalizado</p>
                 <p class="m6t0">
                     Espera por el pago del cliente
@@ -38,8 +38,8 @@
         {% endif %}
 
         <div class="dflex fww gap10">
-            <a href="{% url 'solicitudes:mis_trabajos' %}" class="btn-hero-principal dib tdn wauto">Ver mis trabajos en curso</a>
-            <a href="{% url 'solicitudes:historial_trabajos' %}" class="btn-hero-secundario dib tdn wauto">Historial</a>
+            <a href="{% url 'solicitudes:mis_trabajos' %}" class="btn dib tdn wauto">Ver mis trabajos en curso</a>
+            <a href="{% url 'solicitudes:historial_trabajos' %}" class="btn--secundario dib tdn wauto">Historial</a>
         </div>
     </section>
 {% endblock %}

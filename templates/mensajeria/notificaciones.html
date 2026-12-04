@@ -4,13 +4,55 @@
 
 {% block contenido %}
     <section class="p4060 maxw760 mxa">
-        <h2>Notificaciones <span class="txt-s fs14">({{ total }})</span></h2>
+        <header class="page-cabecera">
+            <div class="page-cabecera__texto">
+                <h1>Notificaciones <span class="badge badge--info">{{ total }}</span></h1>
+            </div>
+        </header>
 
         {% include "_mensajes.html" %}
+
+        {% if push_habilitado %}
+            <div class="tarjeta p16 mb15">
+                <div class="dflex fww aci jcsb gap15">
+                    <div>
+                        <p class="m0 fw700">Notificaciones push</p>
+                        {% if dispositivos %}
+                            <p class="txt-s fs13 m4t0">Activas en {{ dispositivos }} dispositivo(s) de este navegador.</p>
+                            <p class="txt-s fs12 m4t0">Recibe avisos de solicitudes, pagos y mensajes aunque no tengas la página abierta.</p>
+                        {% else %}
+                            <p class="txt-s fs13 m4t0">Actívalas para recibir avisos de solicitudes, pagos y mensajes.</p>
+                        {% endif %}
+                        <p id="pushEstado" class="fs13 mt8 m0"></p>
+                    </div>
+                    <div id="pushAcciones">
+                        {% if dispositivos %}
+                            <form method="post" action="{% url 'mensajeria:desactivar_push' %}" class="m0">
+                                {% csrf_token %}
+                                <button type="submit" class="btn--secundario wauto">Desactivar</button>
+                            </form>
+                        {% else %}
+                            <button type="button" id="btnActivarPush"
+                                    class="btn dib wauto" onclick="activarPush()">
+                                Activar notificaciones
+                            </button>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        {% else %}
+            <div class="tarjeta p16 mb15">
+                <p class="m0 fw700">Notificaciones push</p>
+                <p class="txt-s fs13 m4t0">
+                    Están deshabilitadas por configuración. La bandeja sigue funcionando normalmente.
+                </p>
+            </div>
+        {% endif %}
+
         {% if no_leidos %}
             <form method="post" action="{% url 'mensajeria:marcar_todas' %}" class="mb15">
                 {% csrf_token %}
-                <button type="submit" class="btn-hero-secundario wauto">
+                <button type="submit" class="btn--secundario wauto">
                     Marcar todas como leídas ({{ no_leidos }})
                 </button>
             </form>
@@ -24,7 +66,7 @@
         </div>
 
         {% for n in notificaciones %}
-            <div class="sup br8 p1620 mb10 notif-card {% if n.leido %}notif-leida{% else %}notif-nueva{% endif %}">
+            <div class="tarjeta mb10 notif-card {% if n.leido %}notif-leida{% else %}notif-nueva{% endif %}">
                 <div class="dflex afs jcsb">
                     <div class="flex1">
                         <div class="dflex aci gap10">
@@ -65,14 +107,14 @@
                             <form method="post" action="{% url 'mensajeria:eliminar' n.id %}" class="dinl m0"
                                   onsubmit="return confirm('¿Eliminar esta notificación?');">
                                 {% csrf_token %}
-                                <button type="submit" title="Eliminar" class="bg0 txt-err b0 fs12 curp">✕</button>
+                                <button type="submit" title="Eliminar" aria-label="Eliminar notificación" class="bg0 txt-err b0 fs12 curp">✕</button>
                             </form>
                         </div>
                     </div>
                 </div>
             </div>
         {% empty %}
-            <p class="txt-s">No tienes notificaciones.</p>
+            <div class="vacio"><p>No tienes notificaciones.</p></div>
         {% endfor %}
 
         {% if notificaciones.paginator.num_pages > 1 %}
@@ -87,4 +129,86 @@
             </div>
         {% endif %}
     </section>
+{% endblock %}
+
+{% block scripts %}
+    {% if push_habilitado %}
+        {{ firebase_config|json_script:"firebase-config" }}
+        <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+        <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-messaging.js"></script>
+        <script>
+            (function () {
+                var config = JSON.parse(document.getElementById('firebase-config').textContent);
+                var VAPID = "{{ push_vapid|escapejs }}";
+                var URL_REGISTRAR = "{% url 'mensajeria:registrar_push' %}";
+                var CSRF = "{{ csrf_token|escapejs }}";
+
+                if (config.apiKey) {
+                    firebase.initializeApp(config);
+                }
+
+                function mostrarEstado(texto, ok) {
+                    var caja = document.getElementById('pushEstado');
+                    caja.textContent = texto;
+                    caja.className = 'fs13 mt8 ' + (ok ? 'txt-ok' : 'txt-err');
+                }
+
+                window.activarPush = function () {
+                    var boton = document.getElementById('btnActivarPush');
+                    if (!('Notification' in window) || typeof firebase === 'undefined') {
+                        mostrarEstado('Este navegador no soporta notificaciones push.', false);
+                        return;
+                    }
+                    if (Notification.permission === 'denied') {
+                        mostrarEstado('Bloqueaste las notificaciones. Habilítalas en la configuración del sitio.', false);
+                        return;
+                    }
+
+                    boton.disabled = true;
+                    boton.textContent = 'Solicitando permiso…';
+
+                    navigator.serviceWorker.register('/firebase-messaging-sw.js')
+                        .then(function (registro) {
+                            return Notification.requestPermission().then(function (permiso) {
+                                if (permiso !== 'granted') {
+                                    throw new Error('No diste permiso para mostrar notificaciones.');
+                                }
+                                return firebase.messaging().getToken({
+                                    vapidKey: VAPID,
+                                    serviceWorkerRegistration: registro
+                                });
+                            });
+                        })
+                        .then(function (token) {
+                            return fetch(URL_REGISTRAR, {
+                                method: 'POST',
+                                headers: {
+                                    'Content-Type': 'application/x-www-form-urlencoded',
+                                    'X-CSRFToken': CSRF
+                                },
+                                body: 'csrfmiddlewaretoken=' + encodeURIComponent(CSRF)
+                                    + '&token=' + encodeURIComponent(token)
+                            });
+                        })
+                        .then(function (respuesta) {
+                            return respuesta.json().then(function (datos) {
+                                return { ok: respuesta.ok, datos: datos };
+                            });
+                        })
+                        .then(function (resultado) {
+                            if (!resultado.ok || !resultado.datos.ok) {
+                                throw new Error(resultado.datos.error || 'No se pudo registrar el dispositivo.');
+                            }
+                            mostrarEstado('Notificaciones activadas en este navegador.', true);
+                            window.setTimeout(function () { window.location.reload(); }, 700);
+                        })
+                        .catch(function (error) {
+                            boton.disabled = false;
+                            boton.textContent = 'Activar notificaciones';
+                            mostrarEstado(error.message || String(error), false);
+                        });
+                };
+            })();
+        </script>
+    {% endif %}
 {% endblock %}

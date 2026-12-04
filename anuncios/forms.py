@@ -2,10 +2,9 @@
 from django import forms
 from django.core.exceptions import ValidationError
 
+from config.validadores import limpiar_texto
 from .models import Anuncio
-from usuarios.validadores import validar_mime
-
-TAMANO_MAXIMO = 5 * 1024 * 1024  # 5 MB, igual que el límite general de subidas
+from usuarios.validadores import validar_archivo
 
 
 class AnuncioForm(forms.ModelForm):
@@ -24,18 +23,18 @@ class AnuncioForm(forms.ModelForm):
         titulo = (self.cleaned_data.get("titulo") or "").strip()
         if not titulo:
             raise ValidationError("El título es obligatorio.")
-        return titulo
+        return limpiar_texto(titulo, maximo=200, minimo=2)
 
     def clean_descripcion(self):
         descripcion = (self.cleaned_data.get("descripcion") or "").strip()
         if not descripcion:
             raise ValidationError("La descripción es obligatoria.")
-        return descripcion
+        return limpiar_texto(descripcion, maximo=1000, minimo=2)
 
     def clean_imagen(self):
         imagen = self.cleaned_data.get("imagen")
-        if imagen and getattr(imagen, "size", 0) > TAMANO_MAXIMO:
-            raise ValidationError("La imagen no puede superar los 5 MB.")
-        if imagen:
-            validar_mime(imagen)
+        # Al editar un anuncio puede llegarse aquí con la imagen ya guardada:
+        # solo se validan las subidas nuevas.
+        if imagen and "imagen" in self.files:
+            validar_archivo(imagen)
         return imagen

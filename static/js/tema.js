@@ -14,12 +14,18 @@
     function pintar() {
         var icono = esClaro() ? SVG_LUNA : SVG_SOL;
         var titulo = esClaro() ? 'Cambiar a tema oscuro' : 'Cambiar a tema claro';
+        var etiqueta = esClaro() ? 'Cambiar a tema oscuro' : 'Cambiar a tema claro';
         var flotante = document.getElementById('btn-tema');
-        if (flotante) { flotante.innerHTML = icono; flotante.title = titulo; }
+        if (flotante) {
+            flotante.innerHTML = icono;
+            flotante.title = titulo;
+            flotante.setAttribute('aria-label', etiqueta);
+        }
         var navs = document.querySelectorAll('.btn-tema-nav');
         for (var i = 0; i < navs.length; i++) {
             navs[i].innerHTML = icono;
             navs[i].title = titulo;
+            navs[i].setAttribute('aria-label', etiqueta);
         }
     }
 

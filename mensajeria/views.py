@@ -1,13 +1,16 @@
 """Pantallas de mensajería: chat de una solicitud y bandeja de notificaciones."""
+import json
+
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
-from django.http import Http404
+from django.http import Http404, JsonResponse
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
-from . import servicios
+from . import push, respuestas, servicios
 from .servicios import ErrorMensajeria
 
 POR_PAGINA = 10
@@ -39,6 +42,7 @@ def chat(request, solicitud_id):
     return render(request, "mensajeria/chat.html", {
         "solicitud": solicitud,
         "mensajes": servicios.listar_mensajes(solicitud),
+        "respuestas_rapidas": respuestas.para(request.user),
     })
 
 
@@ -58,6 +62,10 @@ def notificaciones(request):
         "tipo_filtro": tipo,
         "total": pagina.paginator.count,
         "no_leidos": servicios.contar_no_leidas(request.user),
+        "push_habilitado": push.habilitado() and push.web_configurada(),
+        "push_vapid": settings.FCM_VAPID_PUBLIC_KEY,
+        "firebase_config": settings.FIREBASE_WEB_CONFIG,
+        "dispositivos": push.contar_dispositivos(request.user),
     })
 
 
@@ -83,3 +91,44 @@ def eliminar(request, notificacion_id):
     if not servicios.eliminar_notificacion(notificacion_id, request.user):
         messages.error(request, "No se encontró la notificación.")
     return redirect("mensajeria:notificaciones")
+
+
+# ------------------------------------------------------------------ Push (FCM)
+@require_POST
+@login_required
+def registrar_push(request):
+    """Registra el token FCM que envía el navegador o la app móvil."""
+    token = (request.POST.get("token") or "").strip()
+    if not token:
+        return JsonResponse({"ok": False, "error": "Falta el token del dispositivo."}, status=400)
+    if not push.token_valido(token):
+        return JsonResponse({"ok": False, "error": "El token del dispositivo no es válido."}, status=400)
+
+    total = push.registrar_token(request.user, token)
+    return JsonResponse({"ok": True, "dispositivos": total})
+
+
+@require_POST
+@login_required
+def desactivar_push(request):
+    push.eliminar_tokens(request.user)
+    messages.success(request, "Notificaciones push desactivadas en este dispositivo.")
+    return redirect("mensajeria:notificaciones")
+
+
+def firebase_sw(request):
+    """Sirve el service worker de Firebase en la raíz del sitio.
+
+    El service worker necesita estar en `/firebase-messaging-sw.js` para poder
+    controlar todas las páginas. Su configuración es la misma app Web pública
+    que usa la bandeja de notificaciones.
+    """
+    respuesta = render(
+        request,
+        "mensajeria/firebase-messaging-sw.js",
+        {"firebase_config_json": json.dumps(settings.FIREBASE_WEB_CONFIG)},
+        content_type="application/javascript",
+    )
+    respuesta["Cache-Control"] = "no-cache, no-store, must-revalidate"
+    respuesta["Service-Worker-Allowed"] = "/"
+    return respuesta

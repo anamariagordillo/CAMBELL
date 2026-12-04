@@ -3,6 +3,8 @@ from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.forms import ReadOnlyPasswordHashField
 
+from config.validadores import limpiar_password
+
 from .models import CoberturaTrabajador, DocumentoVersion, TokenRecuperacion, Usuario
 
 
@@ -13,6 +15,9 @@ class UsuarioCreationForm(forms.ModelForm):
     class Meta:
         model = Usuario
         fields = ("correo", "nombre", "rol")
+
+    def clean_password1(self):
+        return limpiar_password(self.cleaned_data.get("password1"))
 
     def clean_password2(self):
         p1, p2 = self.cleaned_data.get("password1"), self.cleaned_data.get("password2")
@@ -36,7 +41,31 @@ class UsuarioChangeForm(forms.ModelForm):
 
     class Meta:
         model = Usuario
-        fields = "__all__"
+        # Lista explícita: `__all__` incluiría campos internos (bloqueos, intentos
+        # fallidos, fechas) que no deben poder enviarse desde el formulario.
+        fields = (
+            "correo",
+            "password",
+            "nombre",
+            "rol",
+            "telefono",
+            "localidad",
+            "barrio",
+            "estado_verificacion",
+            "tipo_documento",
+            "numero_documento",
+            "documento",
+            "selfie",
+            "fecha_vencimiento_documento",
+            "antecedentes",
+            "fecha_consulta_antecedentes",
+            "calificacion_promedio",
+            "total_calificaciones",
+            "bloqueado",
+            "is_superuser",
+            "groups",
+            "user_permissions",
+        )
 
 
 @admin.register(Usuario)
@@ -52,7 +81,7 @@ class UsuarioAdmin(BaseUserAdmin):
         (None, {"fields": ("correo", "password")}),
         ("Datos personales", {"fields": ("nombre", "rol", "telefono", "localidad", "barrio")}),
         ("Verificación de identidad", {"fields": (
-            "estado_verificacion", "numero_documento", "documento", "selfie",
+            "estado_verificacion", "tipo_documento", "numero_documento", "documento", "selfie",
             "fecha_vencimiento_documento", "antecedentes", "fecha_consulta_antecedentes",
         )}),
         ("Reputación", {"fields": ("calificacion_promedio", "total_calificaciones")}),
@@ -61,6 +90,16 @@ class UsuarioAdmin(BaseUserAdmin):
     add_fieldsets = (
         (None, {"classes": ("wide",), "fields": ("correo", "nombre", "rol", "password1", "password2")}),
     )
+
+    # Un administrador que no sea superusuario no puede ascenderse a sí mismo ni
+    # cambiar roles o permisos. Django ya limita el acceso al panel, pero esto
+    # evita una escalada de privilegios si alguien delega el cambio de usuarios.
+    CAMPOS_PRIVILEGIADOS = ("rol", "is_superuser", "groups", "user_permissions")
+
+    def get_readonly_fields(self, request, obj=None):
+        if request.user.is_superuser:
+            return super().get_readonly_fields(request, obj)
+        return self.CAMPOS_PRIVILEGIADOS
 
 
 @admin.register(CoberturaTrabajador)

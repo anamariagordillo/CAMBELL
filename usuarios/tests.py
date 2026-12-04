@@ -10,12 +10,19 @@ from .localidades import LOCALIDADES
 from .models import EstadoVerificacion, Rol, Usuario
 from .permisos import rol_requerido
 
-PASSWORD = "Clave1234"
+PASSWORD = "Clave1234!"
 MEDIA_TEMPORAL = tempfile.mkdtemp()
 
 
+# PNG real de 1x1: la validación revisa el contenido, no solo la extensión.
+PNG = bytes.fromhex(
+    "89504e470d0a1a0a0000000d4948445200000001000000010802000000907753de"
+    "0000000c49444154789c63f8ffff3f0005fe02fe0def46b80000000049454e44ae426082"
+)
+
+
 def imagen(nombre="foto.png"):
-    return SimpleUploadedFile(nombre, b"\x89PNG\r\n\x1a\n" + b"0" * 32, content_type="image/png")
+    return SimpleUploadedFile(nombre, PNG, content_type="image/png")
 
 
 @override_settings(MEDIA_ROOT=MEDIA_TEMPORAL)
@@ -45,13 +52,14 @@ class RegistroTests(TestCase):
             "telefono": "3109876543", "localidad": "Suba", "oficio": "Plomería",
             "anios_experiencia": "5", "cuenta_bancaria": "Banco Demo Ahorros 000111",
             "numero_documento": "1012345678",
-            "documento": imagen("doc.png"), "selfie": imagen("selfie.png"), **extra,
+            "documento": imagen("doc.png"), "selfie": imagen("selfie.png"),
+            "foto_perfil": imagen("perfil.png"), **extra,
         })
 
     def datos_aliado(self, **extra):
         return self.base(**{
             "nombre": "Ferre Sur", "correo": "ferre@example.com", "rol": "ALIADO_COMERCIAL",
-            "razon_social": "Ferretería Sur SAS", "nit": "900123456", "tipo_aliado": "Ferretería",
+            "razon_social": "Ferretería Sur SAS", "nit": "9001234566", "tipo_aliado": "Ferretería",
             "telefono": "3205550000", "direccion_negocio": "Calle 1 # 2-3",
             "documento_legal": SimpleUploadedFile("rut.pdf", b"%PDF-1.4 demo", content_type="application/pdf"),
             **extra,
@@ -85,6 +93,9 @@ class RegistroTests(TestCase):
         )
         self.assertIn("correo", r.context["form"].errors)
         self.assertEqual(Usuario.objects.count(), 1)
+        # El formulario no debe confirmarle al visitante que la cuenta existe.
+        self.assertNotContains(r, "ya está registrado")
+        self.assertContains(r, "Si ya tienes una cuenta")
 
     def test_telefono_duplicado(self):
         self.client.post(reverse("usuarios:registro"), self.datos_cliente())
@@ -93,7 +104,7 @@ class RegistroTests(TestCase):
 
     def test_contrasenas_distintas(self):
         r = self.client.post(
-            reverse("usuarios:registro"), self.datos_cliente(confirm_password="Otra12345")
+            reverse("usuarios:registro"), self.datos_cliente(confirm_password="Otra12345!")
         )
         self.assertIn("confirm_password", r.context["form"].errors)
 
@@ -133,12 +144,22 @@ class RegistroTests(TestCase):
         r = self.client.post(reverse("usuarios:registro"), self.datos_trabajador(documento=exe))
         self.assertIn("documento", r.context["form"].errors)
 
+    def test_archivo_con_contenido_falso_se_rechaza(self):
+        falso = SimpleUploadedFile(
+            "documento.png", b"<html>no soy una imagen</html>", content_type="image/png"
+        )
+        r = self.client.post(
+            reverse("usuarios:registro"), self.datos_trabajador(documento=falso)
+        )
+        self.assertIn("documento", r.context["form"].errors)
+        self.assertFalse(Usuario.objects.filter(correo="luis@example.com").exists())
+
     def test_aliado_exitoso_queda_aprobado(self):
         r = self.client.post(reverse("usuarios:registro"), self.datos_aliado())
         self.assertRedirects(r, reverse("usuarios:login"))
         u = Usuario.objects.get(correo="ferre@example.com")
         self.assertEqual(u.estado_verificacion, EstadoVerificacion.APROBADO)
-        self.assertEqual(u.nit, "900123456")
+        self.assertEqual(u.nit, "9001234566")
         self.assertIsNone(u.numero_documento)
 
     def test_aliado_exige_datos_del_negocio(self):

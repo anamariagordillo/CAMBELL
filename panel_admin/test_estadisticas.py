@@ -4,7 +4,8 @@ from decimal import Decimal
 from unittest import mock
 
 from django.contrib.messages import get_messages
-from django.test import TestCase
+from django.core.cache import cache
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from openpyxl import load_workbook
@@ -318,6 +319,7 @@ class RangosTests(EstadisticasBase):
 class VistaTests(EstadisticasBase):
     def setUp(self):
         super().setUp()
+        cache.clear()
         self.completada = self.crear_solicitud(
             estado=EstadoSolicitud.COMPLETADA,
             fecha=en_bogota(self.hoy - timedelta(days=2)),
@@ -415,6 +417,31 @@ class VistaTests(EstadisticasBase):
             f"estadisticas_{self.hoy.isoformat()}.pdf", respuesta["Content-Disposition"]
         )
         self.assertTrue(respuesta.content.startswith(b"%PDF"))
+
+    @override_settings(MAX_FILAS_EXPORTACION=1)
+    def test_el_excel_respeta_el_maximo_de_filas(self):
+        respuesta = self.client.get(
+            reverse("panel_admin:exportar_estadisticas", args=["excel"])
+        )
+        libro = load_workbook(io.BytesIO(respuesta.content))
+        detalle = libro["Detalle solicitudes"]
+
+        # Encabezado en la fila 4, una sola solicitud en la 5 y la nota en la 6.
+        nota = detalle.cell(row=6, column=1).value
+        self.assertIn("se detallan las primeras 1", nota)
+
+    @override_settings(EXPORTACIONES_POR_MINUTO=1)
+    def test_limite_de_exportaciones_por_minuto(self):
+        self.client.get(reverse("panel_admin:exportar_estadisticas", args=["pdf"]))
+
+        respuesta = self.client.get(
+            reverse("panel_admin:exportar_estadisticas", args=["pdf"])
+        )
+
+        self.assertRedirects(respuesta, reverse("panel_admin:estadisticas"))
+        self.assertTrue(
+            any("muchos reportes seguidos" in m for m in mensajes(respuesta))
+        )
 
     def test_exportar_excel(self):
         respuesta = self.client.get(

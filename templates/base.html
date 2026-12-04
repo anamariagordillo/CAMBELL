@@ -4,13 +4,32 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>{% block titulo %}Cambell - Trabajo técnico confiable{% endblock %}</title>
+    <script>
+        /* Se aplica antes de pintar para evitar el destello del tema equivocado. */
+        try {
+            document.documentElement.setAttribute(
+                'data-tema', localStorage.getItem('cambell-tema') || 'oscuro'
+            );
+        } catch (error) {
+            document.documentElement.setAttribute('data-tema', 'oscuro');
+        }
+    </script>
     <link rel="stylesheet" href="{% static 'css/estilos.css' %}">
     <script src="{% static 'js/tema.js' %}" defer></script>
+    <script src="{% static 'js/validacion.js' %}" defer></script>
+    <script src="{% static 'js/toasts.js' %}" defer></script>
+    <script src="{% static 'js/filtros.js' %}" defer></script>
+    <script src="{% static 'js/ayuda.js' %}" defer></script>
+    <script src="{% static 'js/menu.js' %}" defer></script>
+    <script src="{% static 'js/foto_perfil.js' %}" defer></script>
     {% block extra_head %}{% endblock %}
 </head>
-<body>
+<body class="{% if user.is_authenticated and user.rol == 'ADMINISTRADOR' %}con-admin-sidebar{% elif user.is_authenticated and user.rol == 'TRABAJADOR' %}con-nav-inferior{% endif %}">
+    <a class="skip-link" href="#contenido-principal">Saltar al contenido principal</a>
+    <div id="toasts" class="toasts" role="status" aria-live="polite" aria-relevant="additions"></div>
 
-    <nav class="navbar">
+    <nav class="navbar" aria-label="Navegación principal">
+        <div class="navbar__interno">
     {% if not user.is_authenticated %}
 
         <div class="flex1 dflex aci jcsb">
@@ -23,93 +42,24 @@
             </div>
         </div>
 
-    {% elif user.rol == 'ADMINISTRADOR' %}
-
-        <div class="flex1 dflex aci jcsb">
-            <div class="logo">Cambell · Admin</div>
-            <div class="nav-links">
-                {% for item in nav_items %}
-                    <a href="{{ item.url }}" class="{% if item.activo %}activo{% endif %}">{{ item.etiqueta }}</a>
-                {% endfor %}
-                <a href="{% url 'admin:index' %}">Gestión</a>
-                <form method="post" action="{% url 'usuarios:logout' %}" class="dinl ml18">
-                    {% csrf_token %}
-                    <button type="submit" class="bg0 txt-p b0 fw500 curp">Cerrar sesión</button>
-                </form>
-            </div>
-        </div>
-
-    {% elif user.rol == 'CLIENTE' %}
-
-        <div class="flex1 dflex aci jcsb">
-            <div class="dflex aci gap15">
-                <a href="{% url 'usuarios:panel' %}" class="nav-volver" title="Volver">←</a>
-                <div class="logo">Cambell</div>
-            </div>
-            <div class="nav-links">
-                {% for item in nav_items %}
-                    <a href="{{ item.url }}" class="btn-nav">{{ item.etiqueta }}{% if item.nombre == 'mensajeria:notificaciones' and no_leidos %} <span class="bg-nar txt-p br10 fs11 p1x7">{{ no_leidos }}</span>{% endif %}</a>
-                {% endfor %}
-                <div class="menu-container">
-                    <button type="button" class="menu-btn" onclick="toggleMenu()" title="Menú">☰</button>
-                    <div id="dropdownMenu" class="dropdown-content">
-                        {% for item in menu_items %}<a href="{{ item.url }}">{{ item.etiqueta }}</a>{% endfor %}
-                        {% if menu_items %}<hr>{% endif %}
-                        <form method="post" action="{% url 'usuarios:logout' %}">
-                            {% csrf_token %}
-                            <button type="submit">Cerrar sesión</button>
-                        </form>
-                    </div>
-                </div>
-            </div>
-        </div>
-
     {% else %}
-
-        <div class="flex1 dflex aci jcsb">
-            <div class="dflex aci gap15">
-                <a href="{% url 'usuarios:panel' %}" class="nav-volver" title="Volver">←</a>
-                <div class="logo">Cambell</div>
-            </div>
-            <div class="nav-links">
-                {% if user.rol == 'TRABAJADOR' and estado_verificacion == 'PENDIENTE' %}
-                    <span class="badge badge-estado" title="Tu cuenta está en revisión por un administrador">Verificación en curso</span>
-                {% endif %}
-                {% for item in nav_items %}
-                    <a href="{{ item.url }}" class="{% if item.activo %}activo{% endif %}">{{ item.etiqueta }}{% if item.nombre == 'mensajeria:notificaciones' and no_leidos %} <span class="bg-nar txt-p br10 fs11 p1x7">{{ no_leidos }}</span>{% endif %}</a>
-                {% endfor %}
-                <form method="post" action="{% url 'usuarios:logout' %}" class="dinl">
-                    {% csrf_token %}
-                    <button type="submit" class="bg0 txt-p b0 fw500 curp">Cerrar sesión</button>
-                </form>
-            </div>
-        </div>
-
+        {% include "_nav.html" %}
     {% endif %}
+        </div>
     </nav>
 
-    {% block contenido %}{% endblock %}
+    <main id="contenido-principal" tabindex="-1">
+        <div class="contenedor contenedor--pagina">
+            {% block contenido %}{% endblock %}
+        </div>
+    </main>
+
+    {% include "_ayuda.html" %}
 
     {% block footer %}
-    <footer class="footer">
-        <p>&copy; Cambell 2026 - Todos los derechos reservados</p>
-    </footer>
+    {% include "_footer.html" %}
     {% endblock %}
 
-    <script>
-        function toggleMenu() {
-            var menu = document.getElementById("dropdownMenu");
-            if (menu) { menu.style.display = (menu.style.display === "block") ? "none" : "block"; }
-        }
-        window.addEventListener("click", function (event) {
-            if (!event.target.matches(".menu-btn")) {
-                var menus = document.getElementsByClassName("dropdown-content");
-                for (var i = 0; i < menus.length; i++) {
-                    if (menus[i].style.display === "block") { menus[i].style.display = "none"; }
-                }
-            }
-        });
-    </script>
     {% block scripts %}{% endblock %}
 </body>
 </html>

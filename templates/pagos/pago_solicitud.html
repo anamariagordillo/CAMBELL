@@ -4,8 +4,11 @@
 
 {% block contenido %}
     <section class="p4060 maxw640 mxa">
-        <h2>Pagar servicio</h2>
-
+        <header class="page-cabecera">
+            <div class="page-cabecera__texto">
+                <h1>Pagar servicio</h1>
+            </div>
+        </header>
         {% include "_mensajes.html" %}
 
         <div class="resumen">
@@ -32,13 +35,13 @@
                 <p class="txt-s m6t0">El trabajador recibirá el neto de este servicio.</p>
                 <p class="txt-s m6t0">Método: <span>{% if pago.metodo_pago %}{{ pago.metodo_pago.numero_enmascarado }}{% else %}-{% endif %}</span></p>
                 <p class="txt-s m6t0">Fecha: <span>{% if pago.fecha_pago %}{{ pago.fecha_pago|date:"d/m/Y H:i" }}{% else %}-{% endif %}</span></p>
-                <a href="{% url 'pagos:comprobante' pago.id %}" class="btn-hero-principal dib mt15 wauto">Ver comprobante</a>
+                <a href="{% url 'pagos:comprobante' pago.id %}" class="btn dib mt15 wauto">Ver comprobante</a>
             </div>
         {% elif not completada %}
-            <div class="sup br8 p20 mb20">
+            <div class="tarjeta mb20">
                 <p class="m0">Este servicio todavía no está completado.</p>
                 <p class="txt-s m6t0">Podrás pagarlo cuando el trabajador lo finalice.</p>
-                <a href="{% url 'solicitudes:mis_solicitudes' %}" class="btn-hero-secundario dib mt15 wauto">Volver a mis solicitudes</a>
+                <a href="{% url 'solicitudes:mis_solicitudes' %}" class="btn--secundario dib mt15 wauto">Volver a mis solicitudes</a>
             </div>
         {% else %}
             {% if pago and pago.estado == 'FALLIDO' %}
@@ -47,7 +50,7 @@
                 </div>
             {% endif %}
 
-            <form method="post" action="{% url 'pagos:realizar_pago' solicitud.id %}" class="sup br8 p20">
+            <form method="post" action="{% url 'pagos:realizar_pago' solicitud.id %}" class="tarjeta">
                 {% csrf_token %}
                 <label>Método de pago</label>
                 <select name="metodo_id" required class="campo txt-p p10 mb15 w100">
@@ -70,7 +73,7 @@
                     </p>
                 {% endif %}
 
-                <button type="submit" class="btn-hero-principal dib wauto">
+                <button type="submit" class="btn dib wauto">
                     Pagar {% if solicitud.precio_ofertado %}$ {{ solicitud.precio_ofertado|floatformat:"-2g" }}{% endif %}
                 </button>
             </form>

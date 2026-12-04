@@ -165,7 +165,21 @@ class ImagenTests(AdminBase):
         self.assertEqual(r["Content-Type"], "image/png")
         self.assertEqual(b"".join(r.streaming_content), PNG)
         self.assertEqual(r["Cache-Control"], "private, no-store")
+        self.assertTrue(r["Content-Disposition"].startswith("inline;"))
+        self.assertIn("selfie.png", r["Content-Disposition"])
+        self.assertEqual(r["Cross-Origin-Resource-Policy"], "same-origin")
         self.assertEqual(self.client.get(url + "?tipo=documento").status_code, 200)
+
+    def test_un_nombre_con_comillas_no_rompe_la_cabecera(self):
+        self.trabajador.selfie.save(
+            'selfie "rara"\r\nX-Inyeccion: 1.png', ContentFile(PNG), save=True
+        )
+        url = reverse("panel_admin:imagen", args=[self.trabajador.id])
+        r = self.client.get(url + "?tipo=selfie")
+
+        self.assertEqual(r.status_code, 200)
+        self.assertNotIn("\r", r["Content-Disposition"])
+        self.assertNotIn("\n", r["Content-Disposition"])
 
     def test_tipo_desconocido_o_ausente(self):
         self.con_archivos(self.trabajador)
@@ -326,11 +340,11 @@ class EditarUsuarioTests(AdminBase):
         r = self.editar(self.cliente, telefono="3003334444")
         self.assertIn("Ya existe un usuario con ese teléfono.", mensajes(r))
         r = self.editar(self.cliente, telefono="12ab")
-        self.assertIn("El teléfono debe tener solo números (7 a 15 dígitos).", mensajes(r))
+        self.assertIn("El teléfono solo puede contener números.", mensajes(r))
 
     def test_correo_invalido_y_rol_invalido(self):
         r = self.editar(self.cliente, correo="no-es-un-correo")
-        self.assertIn("El correo no es válido.", mensajes(r))
+        self.assertIn("Ingresa un correo válido, por ejemplo nombre@dominio.com.", mensajes(r))
         r = self.editar(self.cliente, rol="SUPERMAN")
         self.assertIn("El rol no es válido.", mensajes(r))
 

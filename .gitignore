@@ -7,3 +7,8 @@ __pycache__/
 venv/
 .DS_Store
 staticfiles/
+# Credenciales de Firebase (nunca subir al repositorio)
+config/firebase-service-account.json
+*service-account*.json
+# Modelo generado por: python manage.py entrenar_clasificador
+recomendacion/modelos/*.joblib

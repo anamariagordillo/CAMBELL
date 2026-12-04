@@ -4,7 +4,14 @@
 
 {% block contenido %}
     <section class="p4060 maxw760 mxa">
-        <div class="sup br8 p20 mb20">
+        <header class="page-cabecera">
+            <div class="page-cabecera__texto">
+                <h1>Mis ingresos</h1>
+                <p class="txt-s">Consulta y exporta el detalle de tus pagos recibidos.</p>
+            </div>
+        </header>
+
+        <div class="tarjeta mb20">
             <div class="dflex aci jcsb fww">
                 <div>
                     <p class="fw800 fs24 m0 txt-nar">Cambell</p>
@@ -17,32 +24,45 @@
             </div>
         </div>
 
-        <div class="sup br8 tac p25 mb25">
+        <div class="tarjeta tac p25 mb25">
             <p class="txt-s fs13 m0">Total neto acumulado (tras comisión del {{ porcentaje }}%)</p>
             <p class="txt-nar fs36 fw800 m8t0">$ {{ total|floatformat:"-2g" }}</p>
         </div>
 
         {% include "_mensajes.html" %}
 
-        <form method="get" action="{% url 'pagos:exportar_ingresos' %}" class="sup br8 p16 mb20 maxw480">
-            <strong class="txt-narc">Exportar reporte de ingresos</strong>
-            <p class="txt-s fs13 mt6 mb10">Selecciona un rango de fechas (opcional) y un formato para descargar el detalle de tus pagos.</p>
-            <p class="txt-s fs12 m0 mb10">Rango permitido: {{ fecha_minima|date:"d/m/Y" }} al {{ fecha_maxima|date:"d/m/Y" }}.</p>
-
-            <label>Desde</label>
-            <input type="date" name="desde" class="mb10" min="{{ fecha_minima|date:'Y-m-d' }}" max="{{ fecha_maxima|date:'Y-m-d' }}"/>
-            <label>Hasta</label>
-            <input type="date" name="hasta" class="mb10" min="{{ fecha_minima|date:'Y-m-d' }}" max="{{ fecha_maxima|date:'Y-m-d' }}"/>
-            <br/>
-            <div class="dflex gap8 mt5 fww">
-                <button type="submit" name="formato" value="pdf" class="btn-hero-principal wauto">Descargar PDF</button>
-                <button type="submit" name="formato" value="excel" class="btn-hero-secundario wauto">Descargar Excel</button>
-                <button type="submit" name="formato" value="csv" class="btn-hero-secundario wauto">Descargar CSV</button>
+        <form method="get" action="{% url 'pagos:exportar_ingresos' %}" class="filter-bar">
+            <strong class="txt-narc filter-bar__titulo dblk">Exportar reporte de ingresos</strong>
+            <div class="filter-bar__grid">
+                <fieldset class="filter-bar__rango">
+                    <legend>Rango de fechas</legend>
+                    <div class="filter-bar__rango-campos">
+                        <div class="filter-bar__campo">
+                            <label for="fDesdeIngresos">Desde</label>
+                            <input id="fDesdeIngresos" type="date" name="desde" min="{{ fecha_minima|date:'Y-m-d' }}" max="{{ fecha_maxima|date:'Y-m-d' }}" aria-label="Fecha desde"/>
+                        </div>
+                        <div class="filter-bar__campo">
+                            <label for="fHastaIngresos">Hasta</label>
+                            <input id="fHastaIngresos" type="date" name="hasta" min="{{ fecha_minima|date:'Y-m-d' }}" max="{{ fecha_maxima|date:'Y-m-d' }}" aria-label="Fecha hasta"/>
+                        </div>
+                    </div>
+                </fieldset>
+            </div>
+            <p class="filter-bar__ayuda">Selecciona un rango de fechas (opcional) y un formato para descargar el detalle de tus pagos. Rango permitido: {{ fecha_minima|date:"d/m/Y" }} al {{ fecha_maxima|date:"d/m/Y" }}.</p>
+            <div class="filter-bar__acciones">
+                <details class="filter-bar__exportar">
+                    <summary>Exportar ▾</summary>
+                    <div class="filter-bar__menu">
+                        <button type="submit" name="formato" value="pdf">Descargar PDF</button>
+                        <button type="submit" name="formato" value="excel">Descargar Excel</button>
+                        <button type="submit" name="formato" value="csv">Descargar CSV</button>
+                    </div>
+                </details>
             </div>
         </form>
 
         {% for p in pagos %}
-            <div class="sup br8 p1620 mb10">
+            <div class="tarjeta mb10">
                 <div class="dflex aci jcsb">
                     <div>
                         <p class="fw600 m0">{{ p.solicitud.descripcion }}</p>
@@ -63,7 +83,9 @@
                 </div>
             </div>
         {% empty %}
-            <p class="txt-s">Aún no tienes pagos recibidos.</p>
+            <div class="vacio">
+                <p class="txt-s">Aún no tienes pagos recibidos.</p>
+            </div>
         {% endfor %}
     </section>
 {% endblock %}

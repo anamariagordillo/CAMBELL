@@ -4,7 +4,11 @@
 
 {% block contenido %}
     <section class="p4060 maxw720 mxa">
-        <h2>Mi cobertura y disponibilidad</h2>
+        <header class="page-cabecera">
+            <div class="page-cabecera__texto">
+                <h1>Mi cobertura y disponibilidad</h1>
+            </div>
+        </header>
         <p class="txt-s">
             Define dónde y cuándo estás disponible. Así el sistema te mostrará
             las solicitudes compatibles con tu zona y tus oficios.
@@ -12,7 +16,7 @@
 
         {% include "_mensajes.html" %}
 
-        <form method="post" action="{% url 'usuarios:cobertura' %}" class="sup br8 p24">
+        <form method="post" action="{% url 'usuarios:cobertura' %}" class="tarjeta">
             {% csrf_token %}
 
             <label for="{{ form.radio_km.id_for_label }}">Radio de cobertura (km)</label>
@@ -44,7 +48,7 @@
             </div>
             {% include "usuarios/_errores.html" with campo=form.localidades %}
 
-            <button type="submit" class="btn-hero-principal dib wauto">Guardar cobertura</button>
+            <button type="submit" class="btn dib wauto">Guardar cobertura</button>
         </form>
     </section>
 {% endblock %}

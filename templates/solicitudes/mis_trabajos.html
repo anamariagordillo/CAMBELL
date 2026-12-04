@@ -4,8 +4,11 @@
 
 {% block contenido %}
     <section class="p60">
-        <h2 class="mb30">Mis trabajos</h2>
-
+        <header class="page-cabecera">
+            <div class="page-cabecera__texto">
+                <h1>Mis trabajos</h1>
+            </div>
+        </header>
         <div class="filtros mb20">
             <span class="filtros-label">Filtrar:</span>
             <a href="{% url 'solicitudes:mis_trabajos' %}" class="filtro-chip {% if filtro_actual == 'en-curso' %}activo{% endif %}">En curso</a>
@@ -23,9 +26,9 @@
                 {% csrf_token %}
                 <strong>¿Tu documento está vencido?</strong>
                 <p class="fs13 mt6 mb10">Sube una foto del documento renovado. Quedará pendiente de verificación.</p>
-                <input type="file" name="documento" accept="image/*" required class="input-archivo"/>
+                <input type="file" name="documento" accept="image/*" required class="input-archivo" aria-label="Documento de identidad"/>
                 <br/>
-                <button type="submit" class="btn-hero-secundario wauto">Actualizar documento</button>
+                <button type="submit" class="btn--secundario wauto">Actualizar documento</button>
             </form>
         {% endif %}
 
@@ -44,7 +47,7 @@
                         <div class="ubicacion-caja" data-id="{{ s.id }}">
                             <p class="fs12 m0b8">Ubicación del trabajo</p>
                             <p class="m0b10"><span>Zona aproximada: {{ s.zona }}</span></p>
-                            <button type="button" class="btn-hero-principal reveal-btn wauto" onclick="revelarUbicacion(this)">Iniciar viaje y ver punto exacto</button>
+                            <button type="button" class="btn reveal-btn wauto" onclick="revelarUbicacion(this)">Iniciar viaje y ver punto exacto</button>
                             <div class="oculto reveal-caja">
                                 <p class="fs12 m1204 txt-nar">
                                     Ubicación exacta visible por <strong class="temporizador">30:00</strong> min
@@ -52,7 +55,7 @@
                                 {% if s.direccion_especifica %}
                                     <p class="fs13 m2t0 fw600">Dirección: {{ s.direccion_especifica }}</p>
                                 {% endif %}
-                                <a class="btn-hero-principal reveal-enlace dib mt6 wauto" target="_blank" rel="noopener">
+                                <a class="btn reveal-enlace dib mt6 wauto" target="_blank" rel="noopener">
                                     Verificar en el mapa (Waze)
                                 </a>
                             </div>
@@ -63,35 +66,35 @@
                             <form method="post" action="{{ url_finalizar }}" enctype="multipart/form-data" class="sep pt15 mt15">
                                 {% csrf_token %}
                                 <label>Foto del trabajo terminado (obligatoria)</label>
-                                <input type="file" name="evidencia" accept="image/*" required class="dblk mb12"/><br/>
+                                <input type="file" name="evidencia" accept="image/*" required class="dblk mb12" aria-label="Evidencia del trabajo"/><br/>
                                 <label>Código de finalización (proporcionado por el cliente)</label>
-                                <input type="text" name="codigo" required maxlength="6" placeholder="XXXXXX" class="input-codigo"/>
+                                <input type="text" name="codigo" required maxlength="6" placeholder="XXXXXX" class="input-codigo" aria-label="Código de finalización"/>
                                 <p class="fs12">Pide este código al cliente para poder finalizar el trabajo.</p><br/>
-                                <button type="submit" class="btn-hero-principal wauto">Finalizar trabajo</button>
+                                <button type="submit" class="btn wauto">Finalizar trabajo</button>
                             </form>
                         {% endif %}
 
                         {% url 'mensajeria:chat' s.id as url_chat %}
                         {% if url_chat %}
-                            <a href="{{ url_chat }}" class="btn-hero-secundario dib tdn mt10 wauto">Chat con el cliente</a>
+                            <a href="{{ url_chat }}" class="btn--secundario dib tdn mt10 wauto">Chat con el cliente</a>
                         {% endif %}
 
                         {% url 'seguridad:reportar' s.id as url_reportar %}
                         {% if url_reportar %}
-                            <a href="{{ url_reportar }}" class="enlace-reportar">Reportar cliente</a>
+                            <a href="{{ url_reportar }}" class="btn--texto txt-err">Reportar cliente</a>
                         {% endif %}
 
                         <form method="post" action="{% url 'solicitudes:liberar' s.id %}" class="dinl ml8"
                               onsubmit="return confirm('¿Liberar este trabajo? Volverá a quedar disponible para otros trabajadores.');">
                             {% csrf_token %}
-                            <button type="submit" class="btn-hero-secundario btn-liberar"
+                            <button type="submit" class="btn--secundario btn-liberar"
                                     title="Libera este trabajo para que se reasigne a otro trabajador compatible">Liberar y reasignar</button>
                         </form>
                     </div>
                 {% endif %}
             </div>
         {% empty %}
-            <p class="no-solicitudes">No tienes trabajos para el filtro seleccionado.</p>
+            <div class="vacio"><p>No tienes trabajos para el filtro seleccionado.</p></div>
         {% endfor %}
     </section>
 

@@ -1,0 +1,186 @@
+{% if form.non_field_errors %}
+    <div class="banner-error">
+        <ul>
+            {% for error in form.non_field_errors %}<li>{{ error }}</li>{% endfor %}
+        </ul>
+    </div>
+{% endif %}
+
+<label for="{{ form.correo.id_for_label }}">Correo verificado por Google</label>
+{{ form.correo }}
+{% include "usuarios/_errores.html" with campo=form.correo %}
+
+<label for="{{ form.nombre.id_for_label }}">Nombre completo</label>
+{{ form.nombre }}
+{% include "usuarios/_errores.html" with campo=form.nombre %}
+
+<label for="{{ form.rol.id_for_label }}">¿Cómo quieres usar Cambell?</label>
+{{ form.rol }}
+{% include "usuarios/_errores.html" with campo=form.rol %}
+{% if form.rol.field.disabled %}
+    <small class="txt-s fs12">El rol ya está definido en tu cuenta.</small>
+{% endif %}
+
+<div id="camposContacto">
+    <p class="txt-nar fs13 fw700 mt20 mb8">TUS DATOS DE CONTACTO</p>
+
+    <label for="{{ form.telefono.id_for_label }}">Teléfono / WhatsApp de contacto</label>
+    {{ form.telefono }}
+    {% include "usuarios/_errores.html" with campo=form.telefono %}
+
+    <label for="{{ form.localidad.id_for_label }}">Ciudad o localidad</label>
+    {{ form.localidad }}
+    {% include "usuarios/_errores.html" with campo=form.localidad %}
+
+    <label for="{{ form.barrio.id_for_label }}">Barrio o dirección (opcional)</label>
+    {{ form.barrio }}
+    {% include "usuarios/_errores.html" with campo=form.barrio %}
+
+    <label for="{{ form.foto_perfil.id_for_label }}">Foto de perfil (obligatoria para trabajadores)</label>
+    {{ form.foto_perfil }}
+    {% include "usuarios/_errores.html" with campo=form.foto_perfil %}
+
+    <label for="{{ form.bio.id_for_label }}">Descripción breve (opcional)</label>
+    {{ form.bio }}
+    {% include "usuarios/_errores.html" with campo=form.bio %}
+</div>
+
+<div class="campo-trabajador" id="camposTrabajador">
+    <p class="txt-nar fs13 fw700 mt20 mb8">TU PERFIL PROFESIONAL</p>
+
+    <label for="{{ form.oficio.id_for_label }}">Oficio / especialidad</label>
+    {{ form.oficio }}
+    {% include "usuarios/_errores.html" with campo=form.oficio %}
+
+    <label for="{{ form.anios_experiencia.id_for_label }}">Años de experiencia</label>
+    {{ form.anios_experiencia }}
+    {% include "usuarios/_errores.html" with campo=form.anios_experiencia %}
+
+    <label for="{{ form.tarifa_hora.id_for_label }}">Tarifa estimada por hora ($, opcional)</label>
+    {{ form.tarifa_hora }}
+    {% include "usuarios/_errores.html" with campo=form.tarifa_hora %}
+
+    <label for="{{ form.cuenta_bancaria.id_for_label }}">Datos para recibir pagos</label>
+    {{ form.cuenta_bancaria }}
+    {% include "usuarios/_errores.html" with campo=form.cuenta_bancaria %}
+</div>
+
+<div class="campo-trabajador-verif" id="camposVerificacionTrabajador">
+    <p class="txt-nar fs13 fw700 mt20 mb8">VERIFICACIÓN DE IDENTIDAD</p>
+
+    <label for="{{ form.tipo_documento.id_for_label }}">Tipo de documento</label>
+    {{ form.tipo_documento }}
+    {% include "usuarios/_errores.html" with campo=form.tipo_documento %}
+
+    <label for="{{ form.numero_documento.id_for_label }}">Número de documento</label>
+    {{ form.numero_documento }}
+    {% include "usuarios/_errores.html" with campo=form.numero_documento %}
+
+    <label for="{{ form.documento.id_for_label }}">Foto del documento (frente)</label>
+    {{ form.documento }}
+    {% include "usuarios/_errores.html" with campo=form.documento %}
+
+    <label for="{{ form.selfie.id_for_label }}">Selfie de verificación</label>
+    {{ form.selfie }}
+    {% include "usuarios/_errores.html" with campo=form.selfie %}
+
+    <p class="txt-s fs12 mt10">
+        Compararemos tu selfie con la foto del documento. Se aprueba automáticamente
+        con una coincidencia de al menos {{ umbral_verificacion_facial }}%; si no se
+        alcanza, un administrador revisará el caso.
+    </p>
+</div>
+
+<div class="campo-aliado" id="camposAliado">
+    <p class="txt-nar fs13 fw700 mt20 mb8">DATOS DE TU EMPRESA</p>
+
+    <label for="{{ form.razon_social.id_for_label }}">Nombre del negocio / razón social</label>
+    {{ form.razon_social }}
+    {% include "usuarios/_errores.html" with campo=form.razon_social %}
+
+    <label for="{{ form.nit.id_for_label }}">NIT o identificación legal del negocio</label>
+    {{ form.nit }}
+    {% include "usuarios/_errores.html" with campo=form.nit %}
+
+    <label for="{{ form.tipo_aliado.id_for_label }}">Tipo de aliado</label>
+    {{ form.tipo_aliado }}
+    {% include "usuarios/_errores.html" with campo=form.tipo_aliado %}
+
+    <label for="{{ form.direccion_negocio.id_for_label }}">Dirección del negocio</label>
+    {{ form.direccion_negocio }}
+    {% include "usuarios/_errores.html" with campo=form.direccion_negocio %}
+
+    <label for="{{ form.documento_legal.id_for_label }}">RUT o cámara de comercio</label>
+    {{ form.documento_legal }}
+    {% include "usuarios/_errores.html" with campo=form.documento_legal %}
+</div>
+
+<p class="txt-nar fs13 fw700 mt20 mb8">LEGAL Y DATOS PERSONALES</p>
+<label class="dflex aci gap8 ftn m0">
+    {{ form.acepta_terminos }}
+    <span>Acepto los <strong>términos y condiciones</strong> de Cambell. (obligatorio)</span>
+</label>
+{% include "usuarios/_errores.html" with campo=form.acepta_terminos %}
+
+<label class="dflex aci gap8 ftn mt8 m0">
+    {{ form.acepta_datos }}
+    <span>Autorizo el <strong>tratamiento de mis datos personales</strong> (habeas data, Ley 1581 de 2012). (obligatorio)</span>
+</label>
+{% include "usuarios/_errores.html" with campo=form.acepta_datos %}
+
+<button type="submit" class="btn mt25 w100">{{ texto_boton|default:"Guardar" }}</button>
+
+<script>
+(function () {
+    function porNombre(nombre) {
+        return document.querySelector('#formCompletar [name="' + nombre + '"]');
+    }
+
+    function marcar(nombre, obligatorio) {
+        var campo = porNombre(nombre);
+        if (!campo) { return; }
+        if (campo.dataset.existente === '1') {
+            campo.required = false;
+            return;
+        }
+        campo.required = obligatorio;
+    }
+
+    function setGrupo(id, activo) {
+        var contenedor = document.getElementById(id);
+        if (!contenedor) { return; }
+        contenedor.classList.toggle('visible', activo);
+        var campos = contenedor.querySelectorAll('input, select, textarea');
+        for (var i = 0; i < campos.length; i++) {
+            var campo = campos[i];
+            campo.disabled = !activo;
+            if (!activo) {
+                campo.required = false;
+            } else if (campo.dataset.opcional !== '1' && campo.dataset.existente !== '1') {
+                campo.required = true;
+            }
+        }
+    }
+
+    function aplicarRol() {
+        var selector = document.getElementById('id_rol');
+        var rol = selector ? selector.value : '';
+        var trabajador = rol === 'TRABAJADOR';
+        var aliado = rol === 'ALIADO_COMERCIAL';
+
+        setGrupo('camposTrabajador', trabajador);
+        setGrupo('camposVerificacionTrabajador', trabajador);
+        setGrupo('camposAliado', aliado);
+
+        marcar('telefono', !!rol);
+        marcar('localidad', rol === 'CLIENTE' || trabajador);
+        marcar('foto_perfil', trabajador);
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        var selector = document.getElementById('id_rol');
+        if (selector) { selector.addEventListener('change', aplicarRol); }
+        aplicarRol();
+    });
+})();
+</script>

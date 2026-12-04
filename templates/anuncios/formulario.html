@@ -5,7 +5,11 @@
 {% block contenido %}
     <section class="auth-container">
         <div class="auth-card maxw520">
-            <h2>{% if es_edicion %}Editar anuncio{% else %}Publicar anuncio{% endif %}</h2>
+            <header class="page-cabecera">
+                <div class="page-cabecera__texto">
+                    <h1>{% if es_edicion %}Editar anuncio{% else %}Publicar anuncio{% endif %}</h1>
+                </div>
+            </header>
             {% if not es_edicion %}
                 <p class="txt-s fs13 mb20">
                     Tu anuncio quedará en <strong>revisión</strong> hasta que un administrador lo apruebe.
@@ -34,7 +38,7 @@
 
                 {% if form.non_field_errors %}{{ form.non_field_errors }}{% endif %}
 
-                <button type="submit" class="btn-hero-principal mt25 w100">
+                <button type="submit" class="btn mt25 w100">
                     {% if es_edicion %}Guardar cambios{% else %}Enviar a revisión{% endif %}
                 </button>
                 <p class="tac mt12">

@@ -11,6 +11,7 @@ urlpatterns = [
     path("login", views.IniciarSesionView.as_view(), name="login"),
     path("logout", LogoutView.as_view(), name="logout"),  # solo acepta POST
     path("registro", views.registro, name="registro"),
+    path("completar-registro", views.completar_registro, name="completar_registro"),
     path("panel", views.panel, name="panel"),
     # Contraseña y cuenta
     path("recuperar-password", views.recuperar_password, name="recuperar_password"),
@@ -18,6 +19,8 @@ urlpatterns = [
     path("cambiar-password", views.cambiar_password, name="cambiar_password"),
     path("perfil", views.perfil, name="perfil"),
     path("perfil/editar", views.editar_perfil, name="editar_perfil"),
+    path("perfil/<int:usuario_id>/foto", views.ver_foto_perfil, name="foto_perfil"),
     path("cobertura", views.cobertura, name="cobertura"),
     path("cuenta/desactivar", views.desactivar_cuenta, name="desactivar_cuenta"),
+    path("archivos/<int:archivo_id>", views.descargar_archivo, name="archivo"),
 ]

@@ -4,6 +4,7 @@ Cubre Horario (disponibilidad semanal), Archivo (registro de archivos
 sensibles) y Verificacion (expediente de identidad).
 """
 import hashlib
+import os
 import shutil
 import tempfile
 from datetime import datetime, time, timedelta
@@ -14,7 +15,15 @@ from django.db import IntegrityError, transaction
 from django.test import TestCase, override_settings
 from django.utils import timezone
 
-from .models import Archivo, EstadoVerificacion, Horario, Rol, Usuario, Verificacion
+from .models import (
+    Archivo,
+    DocumentoVersion,
+    EstadoVerificacion,
+    Horario,
+    Rol,
+    Usuario,
+    Verificacion,
+)
 
 PASSWORD = "Clave1234"
 MEDIA_TEMPORAL = tempfile.mkdtemp()
@@ -124,6 +133,49 @@ class ArchivoTests(TestCase):
         )
         self.assertEqual(archivo.calcular_hash(), archivo.hash_sha256)
         self.assertTrue(archivo.archivo.name.startswith("archivos/"))
+
+    def test_al_borrar_el_registro_se_borra_el_archivo_fisico(self):
+        trabajador = crear_trabajador()
+        archivo = Archivo.objects.create(
+            propietario=trabajador,
+            tipo=Archivo.Tipo.DOCUMENTO,
+            archivo=SimpleUploadedFile("doc.pdf", b"contenido", content_type="application/pdf"),
+        )
+        ruta = archivo.archivo.path
+        self.assertTrue(os.path.exists(ruta))
+
+        archivo.delete()
+
+        self.assertFalse(os.path.exists(ruta))
+
+    def test_no_borra_un_archivo_que_todavia_usa_el_perfil(self):
+        trabajador = crear_trabajador()
+        archivo = Archivo.objects.create(
+            propietario=trabajador,
+            tipo=Archivo.Tipo.DOCUMENTO,
+            archivo=SimpleUploadedFile("doc.pdf", b"contenido", content_type="application/pdf"),
+        )
+        ruta = archivo.archivo.path
+        trabajador.documento = archivo.archivo.name
+        trabajador.save(update_fields=["documento"])
+
+        archivo.delete()
+
+        self.assertTrue(os.path.exists(ruta))
+
+    def test_al_borrar_una_version_se_borra_su_archivo(self):
+        trabajador = crear_trabajador()
+        version = DocumentoVersion.objects.create(
+            trabajador=trabajador,
+            tipo=DocumentoVersion.Tipo.DOCUMENTO,
+            archivo=SimpleUploadedFile("version.pdf", b"contenido", content_type="application/pdf"),
+        )
+        ruta = version.archivo.path
+        self.assertTrue(os.path.exists(ruta))
+
+        version.delete()
+
+        self.assertFalse(os.path.exists(ruta))
 
 
 class VerificacionTests(TestCase):

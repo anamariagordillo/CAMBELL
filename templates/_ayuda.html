@@ -1,0 +1,45 @@
+<div class="ayuda-flotante">
+    <button type="button" id="btnAyuda" class="ayuda-boton" aria-expanded="false" aria-controls="panelAyuda"
+            aria-label="Abrir ayuda de Cambell" title="Ayuda">?</button>
+    <section id="panelAyuda" class="ayuda-panel" aria-label="Ayuda de Cambell" hidden>
+        <h2>Asistente de ayuda</h2>
+        <p class="txt-s fs12">Respuestas rápidas sin salir de la página.</p>
+
+        <div class="ayuda-opciones">
+            <a href="{% url 'solicitudes:nueva' %}">Crear una solicitud</a>
+            <a href="{% url 'pagos:metodos' %}">Registrar un método de pago</a>
+            <a href="{% url 'usuarios:perfil' %}">Mi perfil y mi foto</a>
+        </div>
+
+        <details>
+            <summary>¿Cómo solicito un servicio?</summary>
+            <p>Entra a “Crear solicitud”, escribe qué necesitas con al menos 40 caracteres,
+               elige la categoría, define el precio y marca el punto en el mapa dentro de tu barrio.</p>
+        </details>
+        <details>
+            <summary>¿Cómo verifico mi identidad?</summary>
+            <p>Si eres trabajador, sube tu documento y una selfie desde el registro o tu perfil.
+               Un administrador revisa el expediente antes de aprobar la cuenta.</p>
+        </details>
+        <details>
+            <summary>¿Cómo funcionan los pagos?</summary>
+            <p>En “Métodos de pago” puedes registrar una tarjeta. Solo se guarda la marca,
+               los últimos cuatro dígitos, el titular y el vencimiento; el CVV se valida
+               y nunca se almacena.</p>
+        </details>
+        <details>
+            <summary>¿Olvidé mi contraseña?</summary>
+            <p><a href="{% url 'usuarios:recuperar_password' %}">Recuperar contraseña</a>
+               con tu correo. Si no llega el aviso, revisa la carpeta de spam o escribe a soporte.</p>
+        </details>
+        <details>
+            <summary>¿Qué hago si algo falla?</summary>
+            <p>Prueba otra vez y revisa el aviso junto al campo. Si el mapa no carga, puedes usar
+               la ubicación aproximada del barrio. Si el problema continúa, usa “Hablar con soporte”.</p>
+        </details>
+
+        <a class="ayuda-soporte" href="mailto:soporte@cambell.com?subject=Ayuda%20con%20Cambell">
+            Hablar con soporte
+        </a>
+    </section>
+</div>

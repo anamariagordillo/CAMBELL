@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 
+from django.conf import settings
 from django.utils import timezone
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill
@@ -23,7 +24,8 @@ from reportlab.lib.enums import TA_CENTER, TA_RIGHT
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
-from xml.sax.saxutils import escape
+
+from config.exportacion import escapar_xml, texto_seguro
 
 from anuncios.models import Anuncio
 from pagos.models import Pago
@@ -333,7 +335,7 @@ def generar_pdf(reporte):
     )
 
     def celda(valor, estilo=estilo_celda):
-        return Paragraph(escape(str(valor if valor is not None else "-")), estilo)
+        return Paragraph(escapar_xml(str(valor if valor is not None else "-")), estilo)
 
     def tabla_pares(filas):
         """Tabla de dos columnas sin encabezado (indicadores)."""
@@ -450,18 +452,18 @@ def generar_excel(reporte):
 
     def unir(fila, texto, fuente):
         resumen.merge_cells(start_row=fila, start_column=1, end_row=fila, end_column=2)
-        celda = resumen.cell(row=fila, column=1, value=texto)
+        celda = resumen.cell(row=fila, column=1, value=texto_seguro(texto))
         celda.font = fuente
         return celda
 
     def cabecera(fila, titulo, columnas=("Indicador", "Valor")):
         resumen.merge_cells(start_row=fila, start_column=1, end_row=fila, end_column=2)
-        celda = resumen.cell(row=fila, column=1, value=titulo)
+        celda = resumen.cell(row=fila, column=1, value=texto_seguro(titulo))
         celda.font = Font(size=12, bold=True, color="1A1A1A")
         celda.fill = relleno_titulo
         fila += 1
         for columna, texto in enumerate(columnas, start=1):
-            celda = resumen.cell(row=fila, column=columna, value=texto)
+            celda = resumen.cell(row=fila, column=columna, value=texto_seguro(texto))
             celda.font = Font(bold=True, color="FFFFFF")
             celda.fill = relleno_naranja
         return fila + 1
@@ -470,7 +472,7 @@ def generar_excel(reporte):
         fila = cabecera(fila, titulo)
         for i, (clave, valor) in enumerate(filas):
             for columna, texto in ((1, clave), (2, valor)):
-                celda = resumen.cell(row=fila, column=columna, value=texto)
+                celda = resumen.cell(row=fila, column=columna, value=texto_seguro(texto))
                 if i % 2 == 1:
                     celda.fill = zebra
             fila += 1
@@ -549,7 +551,25 @@ def generar_excel(reporte):
         celda.font = Font(bold=True, color="FFFFFF")
         celda.fill = relleno_naranja
 
-    for i, solicitud in enumerate(reporte.solicitudes):
+    # Tope de filas para que una exportación con miles de solicitudes no agote
+    # la memoria del servidor. El resumen y los totales siguen siendo completos.
+    maximo = int(getattr(settings, "MAX_FILAS_EXPORTACION", 5000))
+    solicitudes = reporte.solicitudes[:maximo]
+    if len(reporte.solicitudes) > len(solicitudes):
+        fila_nota = 4 + len(solicitudes) + 1
+        detalle.merge_cells(
+            start_row=fila_nota, start_column=1,
+            end_row=fila_nota, end_column=len(anchos),
+        )
+        detalle.cell(
+            row=fila_nota, column=1,
+            value=(
+                f"Nota: hay {len(reporte.solicitudes)} solicitudes; se detallan "
+                f"las primeras {len(solicitudes)} por límite de seguridad."
+            ),
+        ).font = Font(size=10, italic=True, color="8A8A8A")
+
+    for i, solicitud in enumerate(solicitudes):
         fila_detalle = 5 + i
         valores = [
             solicitud.id,
@@ -565,7 +585,7 @@ def generar_excel(reporte):
             _fecha_hora(solicitud.fecha_finalizacion),
         ]
         for columna, valor in enumerate(valores, start=1):
-            celda = detalle.cell(row=fila_detalle, column=columna, value=valor)
+            celda = detalle.cell(row=fila_detalle, column=columna, value=texto_seguro(valor))
             if i % 2 == 1:
                 celda.fill = zebra
 

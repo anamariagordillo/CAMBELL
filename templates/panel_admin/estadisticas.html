@@ -8,68 +8,80 @@
 
 {% block contenido %}
     <section class="p4060">
-        <h2 class="mb10">Reportes y estadísticas de operación</h2>
+        <header class="page-cabecera">
+            <div class="page-cabecera__texto">
+                <h1>Reportes y estadísticas de operación</h1>
+            </div>
+        </header>
         <p class="txt-s fs13">Filtra por rango de fechas, rol de usuario y estado de solicitud/pago. Los criterios se combinan entre sí y recalculan las tarjetas y las gráficas.</p>
 
         {% include "_mensajes.html" %}
 
-        <div class="caja-filtros">
-            <form method="get" action="{% url 'panel_admin:estadisticas' %}">
-                <table class="filtro-tabla">
-                    <tr>
-                        <td class="w25">
-                            <label>Rol de usuario</label>
-                            <select name="rol">
-                                <option value="">Todos</option>
-                                {% for valor, etiqueta in roles %}
-                                    <option value="{{ valor }}" {% if valor == filtros.rol %}selected{% endif %}>{{ etiqueta }}</option>
-                                {% endfor %}
-                            </select>
-                        </td>
-                        <td class="w25">
-                            <label>Estado de solicitud</label>
-                            <select name="estado_solicitud">
-                                <option value="">Todos</option>
-                                {% for valor, etiqueta in estados_solicitud %}
-                                    <option value="{{ valor }}" {% if valor == filtros.estado_solicitud %}selected{% endif %}>{{ etiqueta }}</option>
-                                {% endfor %}
-                            </select>
-                        </td>
-                        <td class="w25">
-                            <label>Estado de pago</label>
-                            <select name="estado_pago">
-                                <option value="">Todos</option>
-                                {% for valor, etiqueta in estados_pago %}
-                                    <option value="{{ valor }}" {% if valor == filtros.estado_pago %}selected{% endif %}>{{ etiqueta }}</option>
-                                {% endfor %}
-                            </select>
-                        </td>
-                        <td class="w25">
-                            <label>Desde</label>
-                            <input type="date" name="desde" value="{{ filtros.desde }}"
-                                   min="{{ fecha_minima|date:'Y-m-d' }}" max="{{ fecha_maxima|date:'Y-m-d' }}"/>
-                        </td>
-                    </tr>
-                    <tr>
-                        <td class="w25">
-                            <label>Hasta</label>
-                            <input type="date" name="hasta" value="{{ filtros.hasta }}"
-                                   min="{{ fecha_minima|date:'Y-m-d' }}" max="{{ fecha_maxima|date:'Y-m-d' }}"/>
-                        </td>
-                        <td class="w25 filtro-fecha-ayuda">
-                            <p class="txt-s fs12 m0">Fechas por registro (usuarios), creación (solicitudes y anuncios) y fecha de pago. Sin estado de pago se usan los completados para ingresos y comisión.</p>
-                        </td>
-                    </tr>
-                </table>
-                <button type="submit" class="btn-hero-principal dib wauto">Filtrar</button>
-                <a href="{% url 'panel_admin:estadisticas' %}" class="txt-nar ml10">Limpiar filtros</a>
-                <span class="dib ml20 fs12 txt">Descargar:</span>
-                <a href="{% url 'panel_admin:exportar_estadisticas' 'pdf' %}?rol={{ filtros.rol|urlencode }}&amp;estado_solicitud={{ filtros.estado_solicitud|urlencode }}&amp;estado_pago={{ filtros.estado_pago|urlencode }}&amp;desde={{ filtros.desde }}&amp;hasta={{ filtros.hasta }}"
-                   class="btn-hero-principal dib wauto ml10">PDF</a>
-                <a href="{% url 'panel_admin:exportar_estadisticas' 'excel' %}?rol={{ filtros.rol|urlencode }}&amp;estado_solicitud={{ filtros.estado_solicitud|urlencode }}&amp;estado_pago={{ filtros.estado_pago|urlencode }}&amp;desde={{ filtros.desde }}&amp;hasta={{ filtros.hasta }}"
-                   class="btn-hero-principal dib wauto ml10">Excel</a>
-            </form>
-        </div>
+        <form method="get" action="{% url 'panel_admin:estadisticas' %}" class="filter-bar">
+            <div class="filter-bar__grid">
+                <div class="filter-bar__campo">
+                    <label for="fRolEstadisticas">Rol de usuario</label>
+                    <select id="fRolEstadisticas" name="rol">
+                        <option value="">Todos</option>
+                        {% for valor, etiqueta in roles %}
+                            <option value="{{ valor }}" {% if valor == filtros.rol %}selected{% endif %}>{{ etiqueta }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="filter-bar__campo">
+                    <label for="fEstadoSolicitudEstadisticas">Estado de solicitud</label>
+                    <select id="fEstadoSolicitudEstadisticas" name="estado_solicitud">
+                        <option value="">Todos</option>
+                        {% for valor, etiqueta in estados_solicitud %}
+                            <option value="{{ valor }}" {% if valor == filtros.estado_solicitud %}selected{% endif %}>{{ etiqueta }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="filter-bar__campo">
+                    <label for="fEstadoPagoEstadisticas">Estado de pago</label>
+                    <select id="fEstadoPagoEstadisticas" name="estado_pago">
+                        <option value="">Todos</option>
+                        {% for valor, etiqueta in estados_pago %}
+                            <option value="{{ valor }}" {% if valor == filtros.estado_pago %}selected{% endif %}>{{ etiqueta }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <fieldset class="filter-bar__rango">
+                    <legend>Rango de fechas</legend>
+                    <div class="filter-bar__rango-campos">
+                        <div class="filter-bar__campo">
+                            <label for="fDesdeEstadisticas">Desde</label>
+                            <input id="fDesdeEstadisticas" type="date" name="desde" value="{{ filtros.desde }}"
+                                   min="{{ fecha_minima|date:'Y-m-d' }}" max="{{ fecha_maxima|date:'Y-m-d' }}" aria-label="Fecha desde"/>
+                        </div>
+                        <div class="filter-bar__campo">
+                            <label for="fHastaEstadisticas">Hasta</label>
+                            <input id="fHastaEstadisticas" type="date" name="hasta" value="{{ filtros.hasta }}"
+                                   min="{{ fecha_minima|date:'Y-m-d' }}" max="{{ fecha_maxima|date:'Y-m-d' }}" aria-label="Fecha hasta"/>
+                        </div>
+                    </div>
+                </fieldset>
+            </div>
+            <p class="filter-bar__ayuda">Fechas por registro (usuarios), creación (solicitudes y anuncios) y fecha de pago. Sin estado de pago se usan los completados para ingresos y comisión.</p>
+            <div class="filter-bar__acciones">
+                <button type="submit" class="btn">Filtrar</button>
+                <a href="{% url 'panel_admin:estadisticas' %}" class="btn--texto">Limpiar filtros</a>
+                <details class="filter-bar__exportar">
+                    <summary>Exportar ▾</summary>
+                    <div class="filter-bar__menu">
+                        <a href="{% url 'panel_admin:exportar_estadisticas' 'pdf' %}?rol={{ filtros.rol|urlencode }}&amp;estado_solicitud={{ filtros.estado_solicitud|urlencode }}&amp;estado_pago={{ filtros.estado_pago|urlencode }}&amp;desde={{ filtros.desde }}&amp;hasta={{ filtros.hasta }}">PDF</a>
+                        <a href="{% url 'panel_admin:exportar_estadisticas' 'excel' %}?rol={{ filtros.rol|urlencode }}&amp;estado_solicitud={{ filtros.estado_solicitud|urlencode }}&amp;estado_pago={{ filtros.estado_pago|urlencode }}&amp;desde={{ filtros.desde }}&amp;hasta={{ filtros.hasta }}">Excel</a>
+                    </div>
+                </details>
+            </div>
+            <div class="filter-bar__chips" data-chips aria-label="Filtros activos">
+                {% if filtros.rol %}<button type="button" class="filtro-chip" data-filtro="rol" data-etiqueta="Rol">Rol: {{ filtros.rol }}</button>{% endif %}
+                {% if filtros.estado_solicitud %}<button type="button" class="filtro-chip" data-filtro="estado_solicitud" data-etiqueta="Estado de solicitud">Estado de solicitud: {{ filtros.estado_solicitud }}</button>{% endif %}
+                {% if filtros.estado_pago %}<button type="button" class="filtro-chip" data-filtro="estado_pago" data-etiqueta="Estado de pago">Estado de pago: {{ filtros.estado_pago }}</button>{% endif %}
+                {% if filtros.desde %}<button type="button" class="filtro-chip" data-filtro="desde" data-etiqueta="Desde">Desde: {{ filtros.desde }}</button>{% endif %}
+                {% if filtros.hasta %}<button type="button" class="filtro-chip" data-filtro="hasta" data-etiqueta="Hasta">Hasta: {{ filtros.hasta }}</button>{% endif %}
+            </div>
+        </form>
 
         <div class="grid-cards">
             <div class="card-stat"><div class="lab">Usuarios totales</div><div class="num">{{ reporte.total_usuarios }}</div></div>
@@ -92,35 +104,41 @@
         <div class="grid-charts">
             <div class="card-stat chart-card">
                 <div class="lab">Solicitudes por estado</div>
+                <div class="skeleton skeleton--grafica" data-skeleton aria-hidden="true"></div>
                 <canvas class="grafica" id="chartSolicitudes"></canvas>
             </div>
             <div class="card-stat chart-card">
                 <div class="lab">Distribución de usuarios por rol</div>
+                <div class="skeleton skeleton--grafica" data-skeleton aria-hidden="true"></div>
                 <canvas class="grafica" id="chartUsuarios"></canvas>
             </div>
             <div class="card-stat chart-card chart-full">
                 <div class="lab">Solicitudes e ingresos por mes</div>
+                <div class="skeleton skeleton--grafica" data-skeleton aria-hidden="true"></div>
                 <canvas class="grafica" id="chartLine"></canvas>
             </div>
         </div>
 
         <h3 class="mt40 mb10">Detalle del reporte</h3>
-        <div class="sup br8 p20 mb20">
+        <div class="tarjeta mb20">
             <h4 class="m0 mb10">Solicitudes por estado</h4>
+            <div class="tabla-scroll">
             <table class="tabla-usuarios">
-                <thead><tr><th>Estado</th><th>Cantidad</th></tr></thead>
+                <th scope="col"ead><tr><th scope="col">Estado</th><th scope="col">Cantidad</th></tr></thead>
                 <tbody>
                     {% for etiqueta, cantidad in reporte.solicitudes_por_estado.items %}
                         <tr><td>{{ etiqueta }}</td><td>{{ cantidad }}</td></tr>
                     {% endfor %}
                 </tbody>
             </table>
+            </div>
         </div>
 
-        <div class="sup br8 p20 mb20">
+        <div class="tarjeta mb20">
             <h4 class="m0 mb10">Usuarios por rol</h4>
+            <div class="tabla-scroll">
             <table class="tabla-usuarios">
-                <thead><tr><th>Rol</th><th>Cantidad</th></tr></thead>
+                <th scope="col"ead><tr><th scope="col">Rol</th><th scope="col">Cantidad</th></tr></thead>
                 <tbody>
                     {% for etiqueta, cantidad in reporte.usuarios_por_rol.items %}
                         <tr><td>{{ etiqueta }}</td><td>{{ cantidad }}</td></tr>
@@ -129,12 +147,14 @@
                     {% endfor %}
                 </tbody>
             </table>
+            </div>
         </div>
 
-        <div class="sup br8 p20 mb20">
+        <div class="tarjeta mb20">
             <h4 class="m0 mb10">Solicitudes e ingresos por mes</h4>
+            <div class="tabla-scroll">
             <table class="tabla-usuarios">
-                <thead><tr><th>Mes</th><th>Solicitudes</th><th>Ingresos</th></tr></thead>
+                <th scope="col"ead><tr><th scope="col">Mes</th><th scope="col">Solicitudes</th><th scope="col">Ingresos</th></tr></thead>
                 <tbody>
                     {% for fila in reporte.serie_mensual %}
                         <tr>
@@ -147,6 +167,7 @@
                     {% endfor %}
                 </tbody>
             </table>
+            </div>
         </div>
     </section>
 
@@ -161,6 +182,12 @@
                 return elemento ? JSON.parse(elemento.textContent) : defecto;
             }
 
+            function terminarCarga() {
+                document.querySelectorAll('[data-skeleton]').forEach(function (esqueleto) {
+                    esqueleto.hidden = true;
+                });
+            }
+
             var datosEstados = leer("datos-estados", {});
             var datosRoles = leer("datos-roles", {});
             var serie = leer("datos-serie", []);
@@ -168,19 +195,22 @@
             if (typeof Chart === "undefined") {
                 document.querySelectorAll(".grafica").forEach(function (canvas) {
                     var aviso = document.createElement("p");
-                    aviso.className = "txt-s fs12 m0";
+                    aviso.className = "aviso-grafica txt-s fs12 m0";
                     aviso.textContent = "No se pudo cargar la gráfica. Los datos están en las tablas de abajo.";
                     canvas.replaceWith(aviso);
                 });
+                terminarCarga();
                 return;
             }
 
-            var naranja = "#f97316";
-            var naranjaRelleno = "rgba(249, 115, 22, 0.25)";
-            var azul = "#38bdf8";
-            var azulRelleno = "rgba(56, 189, 248, 0.20)";
-            var paletaEstados = ["#f97316", "#38bdf8", "#ef4444", "#22c55e", "#a855f7", "#eab308"];
-            var paletaRoles = ["#f97316", "#38bdf8", "#a3e635"];
+            var estilos = getComputedStyle(document.documentElement);
+            function token(nombre) { return estilos.getPropertyValue(nombre).trim(); }
+            var naranja = token("--grafica-1");
+            var naranjaRelleno = token("--grafica-1-bg");
+            var azul = token("--grafica-2");
+            var azulRelleno = token("--grafica-2-bg");
+            var paletaEstados = [1, 2, 3, 4, 5, 6].map(function (n) { return token("--grafica-" + n); });
+            var paletaRoles = [1, 2, 7].map(function (n) { return token("--grafica-" + n); });
             var nombresMeses = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"];
 
             function vacio(objeto) { return !objeto || Object.keys(objeto).length === 0; }
@@ -195,8 +225,8 @@
             }
             function moneda(valor) { return "$ " + Number(valor).toLocaleString("es-CO"); }
 
-            Chart.defaults.color = "#9aa3b2";
-            Chart.defaults.borderColor = "rgba(255, 255, 255, 0.08)";
+            Chart.defaults.color = token("--grafica-texto");
+            Chart.defaults.borderColor = token("--grafica-linea");
             Chart.defaults.font.family = "inherit";
 
             var canvasEstados = document.getElementById("chartSolicitudes");
@@ -236,7 +266,7 @@
                         datasets: [{
                             data: valores(datosRoles),
                             backgroundColor: colores(datosRoles, paletaRoles),
-                            borderColor: "#141414",
+                            borderColor: token("--grafica-borde"),
                             borderWidth: 2
                         }]
                     },
@@ -309,12 +339,12 @@
 
             function aviso(texto) {
                 var p = document.createElement("p");
-                p.className = "txt-s fs12 m0";
-                p.style.color = "var(--texto-suave)";
-                p.style.padding = "20px 0";
+                p.className = "aviso-grafica txt-s fs12 m0";
                 p.textContent = texto;
                 return p;
             }
+
+            terminarCarga();
         })();
     </script>
 {% endblock %}

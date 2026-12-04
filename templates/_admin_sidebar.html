@@ -1,0 +1,24 @@
+<aside class="admin-sidebar" aria-label="Navegación de administración">
+    <p class="admin-sidebar__titulo">Administración</p>
+    <nav class="admin-sidebar__nav">
+        {% for item in admin_nav_items %}
+            <a href="{{ item.url }}" class="admin-sidebar__enlace{% if item.activo %} activo{% endif %}"
+               {% if item.activo %}aria-current="page"{% endif %}>
+                <span class="admin-sidebar__punto" aria-hidden="true"></span>
+                <span>{{ item.etiqueta }}</span>
+            </a>
+        {% endfor %}
+    </nav>
+</aside>
+
+<details class="admin-sidebar-movil">
+    <summary><span aria-hidden="true">▦</span> Menú de administración</summary>
+    <nav class="admin-sidebar__nav">
+        {% for item in admin_nav_items %}
+            <a href="{{ item.url }}" class="admin-sidebar__enlace{% if item.activo %} activo{% endif %}"
+               {% if item.activo %}aria-current="page"{% endif %}>
+                <span>{{ item.etiqueta }}</span>
+            </a>
+        {% endfor %}
+    </nav>
+</details>

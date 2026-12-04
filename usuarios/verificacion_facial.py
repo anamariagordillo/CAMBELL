@@ -6,10 +6,14 @@ es manual (sin credenciales de Face++), el intento queda PENDIENTE para que un
 administrador lo revise, igual que en la versión Java.
 """
 from dataclasses import dataclass
+import hashlib
 
 from django.conf import settings
+from django.core.files.base import ContentFile
+from django.core.files.storage import default_storage
 from django.utils import timezone
 
+from .cifrado import cifrar
 from .estrategias_verificacion import EstrategiaVerificacion, estrategia_actual
 from .models import Archivo, EstadoVerificacion, Verificacion
 
@@ -28,6 +32,32 @@ class ResultadoVerificacion:
     estado: str
     motivo: str
     confianza: float | None = None
+
+
+@dataclass(frozen=True)
+class IntentoVerificacion:
+    """Expediente guardado junto con el resultado que se le puede mostrar al usuario."""
+
+    verificacion: Verificacion
+    resultado: ResultadoVerificacion
+
+
+def mensaje_resultado(resultado, umbral_valor=None):
+    """Texto claro para mostrar en la interfaz, sin exponer datos sensibles."""
+    umbral_valor = umbral() if umbral_valor is None else float(umbral_valor)
+    confianza = getattr(resultado, "confianza", None)
+    motivo = getattr(resultado, "motivo", "") or ""
+    estado = getattr(resultado, "estado", None)
+
+    if not isinstance(confianza, (int, float)) or confianza < 0 or confianza > 100:
+        return "No se pudo calcular la similitud facial. " + motivo
+
+    base = f"Similitud facial: {float(confianza):.1f}% (umbral: {umbral_valor:.0f}%)."
+    if estado == EstadoVerificacion.APROBADO:
+        return f"{base} Tu verificación fue aprobada."
+    if estado == EstadoVerificacion.RECHAZADO:
+        return f"{base} Tu verificación fue rechazada."
+    return f"{base} Tu verificación quedó en revisión."
 
 
 def umbral():
@@ -71,8 +101,8 @@ def evaluar_automatica(
     if confianza < 0:
         return ResultadoVerificacion(
             EstadoVerificacion.PENDIENTE,
-            "La verificación facial automática no pudo completarse "
-            "(el servicio de similitud no respondió).",
+            "No se pudo calcular la similitud facial porque el servicio "
+            "de verificación no respondió.",
         )
 
     return ResultadoVerificacion(
@@ -89,6 +119,10 @@ def registrar_archivo(trabajador, tipo, nombre):
 
     Antes marca como no vigentes los archivos anteriores del mismo tipo. Los
     archivos viejos quedan en disco hasta que la tarea de limpieza los borre.
+
+    El archivo original NO se modifica porque el perfil del usuario lo sigue
+    usando (por ejemplo, para Face++). Se guarda una copia cifrada con AES-GCM
+    y `Archivo.archivo` apunta a esa copia.
     """
     Archivo.objects.filter(
         propietario=trabajador, tipo=tipo, vigente=True
@@ -97,9 +131,26 @@ def registrar_archivo(trabajador, tipo, nombre):
     archivo = Archivo(
         propietario=trabajador,
         tipo=tipo,
-        archivo=nombre,
         nombre_original=nombre.split("/")[-1],
     )
+
+    try:
+        with default_storage.open(nombre, "rb") as original:
+            contenido = original.read()
+        # El hash y el tamaño son los del archivo original, no los del cifrado.
+        archivo.hash_sha256 = hashlib.sha256(contenido).hexdigest()
+        archivo.tamano_bytes = len(contenido)
+        archivo.archivo.save(
+            f"{archivo.nombre_original}.enc",
+            ContentFile(cifrar(contenido).encode("ascii")),
+            save=False,
+        )
+        archivo.cifrado = True
+    except (OSError, ValueError):
+        # Si el archivo no se puede leer, se conserva el puntero original.
+        archivo.archivo = nombre
+        archivo.cifrado = False
+
     archivo.save()
     return archivo
 
@@ -158,7 +209,7 @@ def evaluar_y_registrar(trabajador, estrategia=None):
     if porcentaje is not None and not (0 <= porcentaje <= 100):
         porcentaje = None
 
-    return registrar_intento(
+    verificacion = registrar_intento(
         trabajador,
         documento=documento,
         selfie=selfie,
@@ -171,3 +222,4 @@ def evaluar_y_registrar(trabajador, estrategia=None):
         estado=ESTADO_EXPEDIENTE[resultado.estado],
         porcentaje=porcentaje,
     )
+    return IntentoVerificacion(verificacion=verificacion, resultado=resultado)

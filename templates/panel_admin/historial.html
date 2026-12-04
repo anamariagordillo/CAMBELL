@@ -5,28 +5,36 @@
 {% block contenido %}
     <section class="p4060">
         <a href="{% url 'panel_admin:usuarios' %}" class="txt-inf">← Volver a usuarios</a>
-        <h2 class="m1505">Historial de actividad</h2>
+        <header class="page-cabecera">
+            <div class="page-cabecera__texto">
+                <h1>Historial de actividad</h1>
+            </div>
+        </header>
         <p class="txt-s">{{ usuario.nombre }} · {{ usuario.correo }} · {{ usuario.get_rol_display }}</p>
 
         {% if actividad %}
+            <div class="tabla-scroll">
             <table class="tabla-act">
-                <tr><th>Fecha</th><th>Tipo</th><th>Detalle</th></tr>
+                <tr><th scope="col">Fecha</th><th scope="col">Tipo</th><th scope="col">Detalle</th></tr>
                 {% for a in actividad %}
                     <tr>
                         <td>{% if a.fecha %}{{ a.fecha|date:"Y-m-d H:i" }}{% else %}—{% endif %}</td>
                         <td>
                             <span class="chip">
                                 {% if a.tipo == 'Solicitud' %}<span class="sup-inf txt-inf">Solicitud</span>
-                                {% elif a.tipo == 'Pago' %}<span class="sup-ok txt-ok">Pago</span>
-                                {% else %}<span class="sup-err txt-err">Reporte</span>{% endif %}
+                                {% elif a.tipo == 'Pago' %}<span class="banner-ok">Pago</span>
+                                {% else %}<span class="banner-error">Reporte</span>{% endif %}
                             </span>
                         </td>
                         <td>{{ a.detalle }}</td>
                     </tr>
                 {% endfor %}
             </table>
+            </div>
         {% else %}
-            <p>Sin actividad registrada.</p>
+            <div class="vacio">
+                <p>Sin actividad registrada.</p>
+            </div>
         {% endif %}
     </section>
 {% endblock %}

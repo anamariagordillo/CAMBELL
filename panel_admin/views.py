@@ -3,14 +3,17 @@ import logging
 import mimetypes
 from datetime import date
 
+from django.conf import settings
 from django.contrib import messages
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.http import content_disposition_header
 from django.views.decorators.http import require_POST
 
 from anuncios import servicios as servicios_anuncios
 from anuncios.models import Anuncio
+from config.limites import permitir
 from pagos import reembolsos as servicios_reembolso
 from pagos.models import Pago
 from pagos.servicios import ErrorPago
@@ -42,6 +45,7 @@ def _fecha(valor):
 def verificaciones(request):
     return render(request, "panel_admin/verificaciones.html", {
         "trabajadores": servicios.listar_pendientes(),
+        "umbral_verificacion_facial": settings.UMBRAL_VERIFICACION_FACIAL,
     })
 
 
@@ -68,6 +72,12 @@ def imagen(request, usuario_id):
     respuesta = FileResponse(contenido, content_type=tipo_mime)
     respuesta["Cache-Control"] = "private, no-store"
     respuesta["X-Content-Type-Options"] = "nosniff"
+    # El nombre puede venir del archivo original: se arma una cabecera segura
+    # (sin comillas ni saltos de línea) y se muestra en línea para revisarlo.
+    respuesta["Content-Disposition"] = content_disposition_header(
+        as_attachment=False, filename=archivo.name.rsplit("/", 1)[-1]
+    )
+    respuesta["Cross-Origin-Resource-Policy"] = "same-origin"
     return respuesta
 
 
@@ -320,6 +330,16 @@ def estadisticas(request):
 @SOLO_ADMIN
 def exportar_estadisticas(request, formato):
     """Descarga el reporte en PDF (formato=pdf) o Excel (cualquier otro valor)."""
+    if not permitir(
+        f"exportacion:estadisticas:{request.user.pk}",
+        settings.EXPORTACIONES_POR_MINUTO,
+    ):
+        messages.error(
+            request,
+            "Descargaste muchos reportes seguidos. Espera un minuto e inténtalo de nuevo.",
+        )
+        return redirect("panel_admin:estadisticas")
+
     try:
         reporte, _, hoy = _armar_reporte_estadisticas(request)
     except ErrorAdmin as error:

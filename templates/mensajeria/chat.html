@@ -4,11 +4,20 @@
 
 {% block contenido %}
     <section class="p4060 maxw760 mxa">
-        <h2>Mensajes del trabajo</h2>
+        <header class="page-cabecera">
+            <div class="page-cabecera__texto">
+                <h1>Mensajes del trabajo</h1>
+            </div>
+        </header>
         <p class="txt-s">
             <strong>{{ solicitud.descripcion }}</strong> ·
             Cliente: <span>{{ solicitud.cliente.nombre }}</span> ·
             Trabajador: <span>{% if solicitud.trabajador %}{{ solicitud.trabajador.nombre }}{% else %}Sin asignar{% endif %}</span>
+            {% if solicitud.trabajador and solicitud.trabajador.foto_perfil %}
+                <img class="foto-usuario-chico"
+                     src="{% url 'usuarios:foto_perfil' solicitud.trabajador.id %}"
+                     alt="Foto de perfil de {{ solicitud.trabajador.nombre }}">
+            {% endif %}
         </p>
 
         {% include "_mensajes.html" %}
@@ -22,17 +31,62 @@
                     </div>
                 </div>
             {% empty %}
-                <p class="txt-s tac p30">Aún no hay mensajes. Inicia la conversación.</p>
+                <div class="vacio">
+                    <p class="txt-s tac p30">Aún no hay mensajes. Inicia la conversación.</p>
+                </div>
             {% endfor %}
         </div>
 
-        <form method="post" action="{% url 'mensajeria:chat' solicitud.id %}" class="sup br8 p20">
+        <form method="post" action="{% url 'mensajeria:chat' solicitud.id %}" class="tarjeta"
+              id="formMensaje" data-validar data-ajax novalidate>
             {% csrf_token %}
-            <textarea name="contenido" rows="3" required maxlength="2000"
+
+            {% if respuestas_rapidas %}
+                <fieldset class="respuestas-rapidas">
+                    <legend>Respuestas rápidas</legend>
+                    {% for respuesta in respuestas_rapidas %}
+                        <button type="button" class="chip-respuesta"
+                                data-respuesta-rapida
+                                data-texto="{{ respuesta.texto }}"
+                                aria-label="Usar la respuesta: {{ respuesta.texto }}">
+                            {{ respuesta.texto }}
+                        </button>
+                    {% endfor %}
+                </fieldset>
+            {% endif %}
+
+            <label for="contenidoMensaje">Mensaje</label>
+            <textarea id="contenidoMensaje" name="contenido" rows="3" required maxlength="2000"
+                      aria-describedby="error_contenido"
+                      data-mensaje="Escribe un mensaje antes de enviarlo."
                       placeholder="Escribe tu mensaje..."
                       class="campo txt-p rzv p12 w100"></textarea>
+            <small class="error-campo dnon" id="error_contenido" aria-live="polite"></small>
             <br/><br/>
-            <button type="submit" class="btn-hero-principal dib wauto">Enviar</button>
+            <button type="submit" id="btnEnviarMensaje" class="btn dib wauto">Enviar</button>
         </form>
     </section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Las respuestas rápidas solo llenan el campo; la persona puede editarlas.
+    document.querySelectorAll('[data-respuesta-rapida]').forEach(function (boton) {
+        boton.addEventListener('click', function () {
+            var campo = document.getElementById('contenidoMensaje');
+            campo.value = boton.dataset.texto;
+            campo.focus();
+            campo.dispatchEvent(new Event('input'));
+        });
+    });
+
+    // Estado de carga del envío (la validación ya corrió en validacion.js).
+    var formMensaje = document.getElementById('formMensaje');
+    formMensaje.addEventListener('cambell:enviar', function () {
+        var boton = document.getElementById('btnEnviarMensaje');
+        boton.disabled = true;
+        boton.textContent = 'Enviando…';
+        formMensaje.submit();
+    });
+</script>
 {% endblock %}

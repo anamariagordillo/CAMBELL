@@ -1,7 +1,9 @@
 """Pruebas de la Fase 1C: suscripción premium simulada y reembolsos."""
 from datetime import timedelta
+from unittest import mock
 
 from django.contrib.messages import get_messages
+from django.db import IntegrityError
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -10,6 +12,8 @@ from solicitudes.models import CategoriaServicio, EstadoSolicitud, Solicitud
 from usuarios.models import EstadoVerificacion, Rol, Usuario
 
 from .models import Pago, Reembolso, Suscripcion
+from .servicios import ErrorPago
+from . import suscripcion as servicio
 
 
 def crear_usuario(correo, rol, **extra):
@@ -86,6 +90,23 @@ class SuscripcionTests(TestCase):
         self.assertEqual(r.status_code, 302)
         self.assertIn(reverse("usuarios:login"), r["Location"])
 
+    def test_un_cliente_no_puede_contratar(self):
+        cliente = crear_usuario("cliente@example.com", Rol.CLIENTE, telefono="3003330005")
+        self.client.force_login(cliente)
+
+        r = self.client.post(reverse("pagos:contratar_suscripcion"))
+
+        self.assertEqual(r.status_code, 403)
+        self.assertFalse(Suscripcion.objects.exists())
+
+    def test_el_servicio_tambien_rechaza_otros_roles(self):
+        cliente = crear_usuario("cliente2@example.com", Rol.CLIENTE, telefono="3003330006")
+
+        with self.assertRaisesMessage(ErrorPago, "Solo los trabajadores"):
+            servicio.contratar(cliente)
+
+        self.assertFalse(Suscripcion.objects.exists())
+
 
 class ReembolsoTests(TestCase):
     def setUp(self):
@@ -148,3 +169,19 @@ class ReembolsoTests(TestCase):
             reverse("panel_admin:iniciar_reembolso", args=[self.pago.id])
         )
         self.assertEqual(r.status_code, 403)
+
+    def test_si_dos_reembolsos_chocan_se_informa_sin_romper(self):
+        self.client.force_login(self.admin)
+        with mock.patch(
+            "pagos.reembolsos.Reembolso.objects.create",
+            side_effect=IntegrityError,
+        ):
+            r = self.client.post(
+                reverse("panel_admin:iniciar_reembolso", args=[self.pago.id]),
+                {"motivo": "Servicio no realizado"},
+            )
+
+        self.assertIn("ya fue reembolsado", " ".join(mensajes(r)))
+        self.pago.refresh_from_db()
+        self.assertEqual(self.pago.estado, Pago.Estado.COMPLETADO)
+        self.assertFalse(Reembolso.objects.exists())

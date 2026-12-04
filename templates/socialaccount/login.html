@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+
+{% block titulo %}Continuar con Google - Cambell{% endblock %}
+
+{% block contenido %}
+    <section class="auth-container">
+        <div class="auth-card maxw420">
+            <header class="page-cabecera">
+                <div class="page-cabecera__texto">
+                    <h1>Continuar con Google</h1>
+                </div>
+            </header>
+
+            <p class="txt-s fs14">
+                Vas a iniciar sesión en Cambell con tu cuenta de Google
+                ({{ provider.name }}). Si es tu primera vez, después elegirás el rol
+                con el que quieres usar la plataforma.
+            </p>
+
+            <form method="post" action="">
+                {% csrf_token %}
+                <button type="submit" class="btn btn--google">Continuar con Google</button>
+            </form>
+
+            <p class="auth-link">
+                <a href="{% url 'usuarios:login' %}">Volver al inicio de sesión</a>
+            </p>
+        </div>
+    </section>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+
+{% block titulo %}Página no encontrada - Cambell{% endblock %}
+
+{% block contenido %}
+    <section class="vacio maxw560 mxa">
+        <h1>Página no encontrada</h1>
+        <p class="txt-s">
+            La dirección que abriste no existe o el contenido ya no está disponible.
+        </p>
+        <a href="{% url 'usuarios:inicio' %}" class="btn">Volver al inicio</a>
+    </section>
+{% endblock %}
